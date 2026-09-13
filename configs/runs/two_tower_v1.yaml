@@ -1,0 +1,9 @@
+experiment_group: baseline_comparison
+run_id: two_tower_v1
+model: two_tower
+content_source: resumen
+emb_dim: 64
+cs_drop: 0.3
+epochs: 5
+save_model: false
+seed: 42

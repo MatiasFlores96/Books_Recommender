@@ -1,0 +1,5 @@
+experiment_group: baseline_comparison
+run_id: cf_classic_v1
+model: cf_classic
+save_model: false
+seed: 42

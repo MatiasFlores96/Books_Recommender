@@ -1,0 +1,6 @@
+experiment_group: content_based_ablations
+run_id: content_based_ambos_v1
+model: content_based
+content_source: ambos
+save_model: false
+seed: 42

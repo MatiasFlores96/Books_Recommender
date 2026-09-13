@@ -1,0 +1,5 @@
+experiment_group: final
+run_id: item_knn_final
+model: item_knn
+save_model: false
+seed: 42

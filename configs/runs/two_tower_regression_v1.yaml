@@ -1,0 +1,11 @@
+experiment_group: two_tower_ablations
+run_id: two_tower_regression_v1
+model: two_tower
+content_source: criticas_texto
+objetivo: regression
+emb_dim: 64
+cs_drop: 0.3
+epochs: 10
+l2: 0.0001
+save_model: false
+seed: 42

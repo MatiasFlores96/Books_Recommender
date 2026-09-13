@@ -1,0 +1,5 @@
+experiment_group: baseline_comparison
+run_id: content_based_v1
+model: content_based
+save_model: false
+seed: 42

@@ -1,0 +1,31 @@
+data/raw/
+data/processed/
+mlruns/
+models_saved/
+*.db
+*.zip
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Archivo temporal con el mensaje del commit.
+COMMIT_MSG.txt
+
+# Informe generado el 2026-09-08 para revision del director. TODOS sus
+# numeros quedaron superados (son anteriores a detectar la fuga temporal de
+# criticas). Se deja fuera del repo para que nadie lo lea como vigente; si
+# se regenera con los numeros finales, borrar esta linea.
+Informe_Resultados_Tesis.docx
+
+# Salida cruda de las corridas exploratorias de desarrollo. No es parte del
+# entregable: lo consolidado vive en resultados.md y en resultados/.
+# (Los CSV de resultados/ SI se versionan: son la evidencia detras de las
+# tablas de la tesis y cada uno cuesta horas de computo.)
+logs/
+*.log
+
+# Mapa de seudonimizacion: permite revertir los id_lector a los nombres de
+# usuario reales. NO versionar ni publicar (Ley 25.326) -- ver
+# src/data/anonimizar.py.
+_mapa_lectores_NO_PUBLICAR.parquet

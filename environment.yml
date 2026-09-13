@@ -1,0 +1,20 @@
+name: bookrec-thesis
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pandas
+  - numpy
+  - scikit-learn
+  - pyyaml
+  - requests
+  - lxml
+  - pip
+  - pip:
+      - scikit-surprise
+      - implicit
+      - sentence-transformers
+      - mlflow
+      - jax
+      - keras
+      - pysentimiento

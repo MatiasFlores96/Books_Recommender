@@ -1,0 +1,5 @@
+experiment_group: final
+run_id: router_final
+model: router
+save_model: false
+seed: 42

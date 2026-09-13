@@ -1,0 +1,17 @@
+experiment_group: final
+run_id: two_tower_final
+model: two_tower
+# 2026-09-09: resumen (no ambos) -- sin la fuga temporal de criticas, resumen
+# gana en NDCG/Recall/cold-start (ver resultados.md, "Resultados post-fix").
+content_source: resumen
+criticas_variant: final
+cs_drop: 0.3
+emb_dim: 128
+epochs: 5
+n_negativos: 8
+use_genero: true
+# 2026-09-09: autor como embedding aprendido -- +0.019 NDCG y +34% en
+# cold-start sobre la config con solo genero (ver resultados.md, aporte (b)).
+use_autor: true
+save_model: false
+seed: 42

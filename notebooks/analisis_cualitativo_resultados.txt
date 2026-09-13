@@ -1,0 +1,131 @@
+================================================================================
+Muy activo: lohengrin
+================================================================================
+Interacciones en train: 2262
+Generos favoritos (train): {'Histórica y aventuras': 751, 'Novela negra, intriga y terror': 479, 'Fantástica, ciencia ficción': 224}
+
+Lo que puntuo en TEST (522 libros):
+  [10/10] MEMORIA DEL COMUNISMO. De Lenin a Podemos  (Ensayo)
+  [10/10] EL JARDÍN DE LAS BRUMAS  (Narrativa)
+  [10/10] PACHUCHA TIRANDO A MAL  (Humor)
+  [10/10] PUEDO PROMETER Y PROMETO. Mis años con Adolfo Suárez  (Biografías, memorias)
+  [10/10] LIQUIDACIÓN POR DERRIBO  (Ensayo)
+  [10/10] ESPAÑA TRAICIONADA. La verdadera memoria que no debemos olvidar  (Ensayo)
+  [10/10] UN TALIBÁN EN LA JARALERA. Aventuras del Marqués de Sotoancho  (Humor)
+  [10/10] ESPAÑA ÉPICA: La Gesta Española II  (Histórica y aventuras)
+
+Top-5 recomendados por cada modelo (sobre 48868 candidatos, universo completo):
+
+  --- Popularidad ---
+    ESTUCHE TRILOGIA DE ESCIPIÓN (AFRICANUS; LAS LEGIONES MALDITAS; LA TRAICION DE ROMA)  (Histórica y aventuras)
+    LAS LEGIONES MALDITAS  (Histórica y aventuras)
+    CIRCO MÁXIMO. La ira de Trajano  (Histórica y aventuras)
+    LA LEGIÓN PERDIDA. El sueño de Trajano  (Histórica y aventuras)
+    TODO MAFALDA. Edición definitiva  (Cómics, novela gráfica)
+
+  --- CF clasico ---
+    HARRY POTTER Y LAS RELIQUIAS DE LA MUERTE  (Infantil y juvenil)
+    HARRY POTTER Y EL CÁLIZ DE FUEGO  (Infantil y juvenil)
+    HARRY POTTER Y LA CÁMARA SECRETA  (Infantil y juvenil)
+    HARRY POTTER Y LA ÓRDEN DEL FÉNIX  (Infantil y juvenil)
+    HARRY POTTER Y EL MISTERIO DEL PRINCIPE  (Infantil y juvenil)
+
+  --- Content-based ---
+    PLANTAS MEDICINALES  (Lecturas complementarias)
+    LA NUEVA ANTIDIETA  (Lecturas complementarias)
+    COCAS Y TORTAS. Hechas en casa y con el sabor de siempre  (Lecturas complementarias)
+    APRENDE COREANO FÁCIL  (Lecturas complementarias)
+    GUÍA DEL CINE ESPAÑOL  (Lecturas complementarias)
+
+  --- Two-Tower ---
+    EL FARAÓN NEGRO  (Histórica y aventuras)
+    EL CABALLERO DEL JUBÓN AMARILLO (Alatriste V)  (Histórica y aventuras)
+    FUNDACIÓN E IMPERIO. Trilogía de la Fundación II  (Fantástica, ciencia ficción)
+    EL JARDÍN DE LA OCA  (Histórica y aventuras)
+    CIRCO MÁXIMO. La ira de Trajano  (Histórica y aventuras)
+
+
+================================================================================
+Cold-start (nuevo en test): tommycaceres
+================================================================================
+Interacciones en train: 0
+
+Lo que puntuo en TEST (6 libros):
+  [8/10] EL PACIENTE  (Novela negra, intriga y terror)
+  [8/10] TODO LO QUE SUCEDIÓ CON MIRANDA HUFF  (Novela negra, intriga y terror)
+  [7/10] ALGO QUE SIRVA COMO LUZ. Supersubmarina. La historia de cuatro amigos que vivieron el éxito y la tragedia  (Biografías, memorias)
+  [7/10] LA DESAPARICIÓN DE STEPHANIE MAILER  (Novela negra, intriga y terror)
+  [7/10] EL ENIGMA DE LA HABITACIÓN 622  (Novela negra, intriga y terror)
+  [6/10] LA PAREJA DE AL LADO  (Novela negra, intriga y terror)
+
+Top-5 recomendados por cada modelo (sobre 48868 candidatos, universo completo):
+
+  --- Popularidad ---
+    ESTUCHE TRILOGIA DE ESCIPIÓN (AFRICANUS; LAS LEGIONES MALDITAS; LA TRAICION DE ROMA)  (Histórica y aventuras)
+    LAS LEGIONES MALDITAS  (Histórica y aventuras)
+    CIRCO MÁXIMO. La ira de Trajano  (Histórica y aventuras)
+    LA LEGIÓN PERDIDA. El sueño de Trajano  (Histórica y aventuras)
+    TODO MAFALDA. Edición definitiva  (Cómics, novela gráfica)
+
+  --- CF clasico ---
+    LAS PARTÍCULAS ELEMENTALES  (Narrativa)
+    ¿QUIÉN DOMINA EL MUNDO?  (Ensayo)
+    ANTIMANUAL DE FILOSOFÍA  (Ensayo)
+    MOMENTOS ESTELARES DE LA HUMANIDAD: Catorce Miniaturas Históricas  (Histórica y aventuras)
+    LA INVENCIÓN DEL PASADO  (Lecturas complementarias)
+
+  --- Content-based ---
+    LOS DÍAS QUE NO EXISTIERON  (Novela negra, intriga y terror)
+    LA TIRANÍA DE LA COMUNICACIÓN  (Ensayo)
+    BATALLAS DECISIVAS DEL MUNDO OCCIDENTAL  (Ensayo)
+    A LA SOMBRA DE FRANCO  (Ensayo)
+    SECRETOS Y MENTIRAS DE LOS FRANCO  (Ensayo)
+
+  --- Two-Tower ---
+    LAS PARTÍCULAS ELEMENTALES  (Narrativa)
+    ¿QUIÉN DOMINA EL MUNDO?  (Ensayo)
+    ANTIMANUAL DE FILOSOFÍA  (Ensayo)
+    MOMENTOS ESTELARES DE LA HUMANIDAD: Catorce Miniaturas Históricas  (Histórica y aventuras)
+    LA INVENCIÓN DEL PASADO  (Lecturas complementarias)
+
+
+================================================================================
+Gustos nicho (Poesia/teatro): jdebabel
+================================================================================
+Interacciones en train: 15
+Generos favoritos (train): {'Poesía, teatro': 6, 'Fantástica, ciencia ficción': 5, 'Ensayo': 2}
+
+Lo que puntuo en TEST (1 libros):
+  [9/10] LA VIDA ES LO QUE TOCA  (Poesía, teatro)
+
+Top-5 recomendados por cada modelo (sobre 48868 candidatos, universo completo):
+
+  --- Popularidad ---
+    ESTUCHE TRILOGIA DE ESCIPIÓN (AFRICANUS; LAS LEGIONES MALDITAS; LA TRAICION DE ROMA)  (Histórica y aventuras)
+    LAS LEGIONES MALDITAS  (Histórica y aventuras)
+    CIRCO MÁXIMO. La ira de Trajano  (Histórica y aventuras)
+    LA LEGIÓN PERDIDA. El sueño de Trajano  (Histórica y aventuras)
+    TODO MAFALDA. Edición definitiva  (Cómics, novela gráfica)
+
+  --- CF clasico ---
+    EL LIBRO NEGRO DE LAS HORAS  (Novela negra, intriga y terror)
+    AQUITANIA  (Histórica y aventuras)
+    TIERRA  (Narrativa)
+    LA BESTIA  (Novela negra, intriga y terror)
+    INVISIBLE  (Infantil y juvenil)
+
+  --- Content-based ---
+    INVENTARIO DOS (1986-1991)  (Poesía, teatro)
+    INVENTARIO UNO: Parte segunda (1976-1985)  (Poesía, teatro)
+    INVENTARIO UNO: Parte primera (1950-1975)  (Poesía, teatro)
+    QUEMA TU DIETA. Pierde grasa y mejora tu rendimiento con rigor y ciencia  (Varios)
+    LO TENGO REPE  (Lecturas complementarias)
+
+  --- Two-Tower ---
+    CÓMO ORIENTARSE EN EL PENSAMIENTO  (Ensayo)
+    CONTRA LAS MUSAS DE LA IRA. El Materialismo Filosófico como Teoría de la Literatura  (Ensayo)
+    STITCHES: UNA INFANCIA MUDA  (Cómics, novela gráfica)
+    ¿QUÉ ES LA ILUSTRACIÓN?  (Varios)
+    NO ME TAPES EL SOL. Cómo ser un cínico de los buenos  (Ensayo)
+
+

@@ -1,0 +1,14 @@
+# Config base — cada run en configs/runs/ hereda de este archivo.
+# Params logueados en MLflow = este yaml aplanado (unica fuente de verdad).
+
+experiment_group: baseline_comparison
+run_id: null            # sobreescribir por run, ej. "popularity_v1"
+model: null              # popularity | cf_svd | cf_als | content_based | neural_cf | two_tower
+
+split:
+  train_until: 2024
+  test: 2025
+
+save_model: false
+
+seed: 42
