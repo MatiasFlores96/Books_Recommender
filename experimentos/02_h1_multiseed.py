@@ -1,8 +1,13 @@
 """Validacion estadistica (plan, seccion 6.3, punto 2): 10 seeds de Two-Tower
-(config final 2026-09-08: content_source=ambos, cs_drop=0.3, emb_dim=128,
-use_genero=True, n_negativos=8) vs CF clasico, comparando NDCG@10 por
-usuario con un test de Wilcoxon pareado (mismo usuario evaluado por ambos
-modelos) en cada seed.
+vs CF clasico, comparando NDCG@10 y Recall@10 por usuario con un test de
+Wilcoxon pareado (mismo usuario evaluado por ambos modelos) en cada seed.
+
+La configuracion NO se escribe aca: sale de `src/config_final.py`, que es la
+fuente unica de verdad. Este docstring llego a enumerar una config
+(`content_source=ambos`, sin `autor` ni `editorial`, epochs=5) que dejo de ser
+la vigente, mientras el codigo ya leia la correcta -- documentacion mintiendo
+sobre codigo correcto. Si hace falta saber con que corrio una tabla, el dato
+esta en la config, no aca.
 
 2026-09-08: corrida con el evaluador arreglado (ver evaluator.py -- el
 shuffle de `candidatos` antes de rank_topk, sin el cual los positivos
@@ -21,40 +26,34 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
+from src.config_final import cargar_datos, crear_modelo
 from src.evaluation.evaluator import evaluate
-from src.models.cf_classic import CFClassicRecommender
-from src.models.two_tower import TwoTowerRecommender
 
-PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 SEEDS = [42, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 
 def main():
-    train = pd.read_parquet(PROCESSED_DIR / "train.parquet")
-    test = pd.read_parquet(PROCESSED_DIR / "test.parquet")
-    universo = pd.read_parquet(PROCESSED_DIR / "universo.parquet")
-    universo_libros = universo["id_libro"].tolist()
-    train_libros = set(train["id_libro"].unique())
+    # PROTOCOLO COMUN y config final via src/config_final.py -- unica fuente de
+    # verdad. 2026-09-13: este script cargaba `train.parquet` en vez de
+    # `train_comun.parquet` y construia el Two-Tower con sus parametros
+    # escritos a mano, asi que habia quedado desincronizado de los numeros
+    # reportados. Es exactamente el drift que config_final existe para evitar.
+    train, test, universo_libros = cargar_datos(split="test", comun=True)
 
     filas = []
     for seed in SEEDS:
         print(f"\n=== seed {seed} ===")
 
-        cf = CFClassicRecommender(seed=seed)
+        cf = crear_modelo("cf_classic", seed=seed)
         cf.fit(train)
         # train=train -> excluye del pool de negativos los libros que el
-        # lector ya puntuo en train (fix del evaluador, 2026-09-09).
-        m_cf = evaluate(cf, test, universo_libros, train_libros=train_libros, seed=seed, train=train)
+        # lector ya puntuo en train (fix del evaluador, 2026-09-09), y deriva
+        # train_libros para la segmentacion cold/warm.
+        m_cf = evaluate(cf, test, universo_libros, seed=seed, train=train)
 
-        # 2026-09-09: resumen, no ambos -- sin la fuga de criticas, resumen gana
-        # (ver resultados.md "Resultados post-fix"). criticas_variant="final"
-        # (default) es el correcto para test.
-        tt = TwoTowerRecommender(
-            content_source="resumen", cs_drop=0.3, emb_dim=128,
-            use_genero=True, use_autor=True, n_negativos=8, seed=seed,
-        )
+        tt = crear_modelo("two_tower", seed=seed)
         tt.fit(train)
-        m_tt = evaluate(tt, test, universo_libros, train_libros=train_libros, seed=seed, train=train)
+        m_tt = evaluate(tt, test, universo_libros, seed=seed, train=train)
 
         ndcg_cf = np.array(m_cf["_ndcg_por_usuario"])
         ndcg_tt = np.array(m_tt["_ndcg_por_usuario"])

@@ -1,19 +1,33 @@
 """Router cold/warm: hibrido de CONMUTACION entre CF clasico y Two-Tower
 (2026-09-09).
 
-Motivacion (ver resultados.md, "curva de cruce"): CF y Two-Tower no son
-mejor/peor uno que el otro, se reparten el catalogo segun cuantas
-interacciones tiene el item en train. Medido sobre test, hit@10 por
-segmento:
+Motivacion: CF y Two-Tower no son mejor/peor uno que el otro, se reparten el
+catalogo segun cuanta evidencia colaborativa tiene el item. Medido sobre test,
+hit@10 por segmento -- REGENERAR con `experimentos/15_curva_de_cruce.py`, que
+escribe `resultados/curva_de_cruce.csv`; los valores de abajo son una copia de
+lectura y envejecen si cambia la configuracion de los modelos (paso: esta tabla
+estuvo con numeros del Two-Tower pre-`autor`/`editorial` hasta el 2026-09-17):
 
-    interacciones en train:   0      1      2     3-5   6-20  21-100  100+
-    CF                     0.0013 0.0047 0.0091 0.0262 0.1378 0.4250 0.6786
-    Two-Tower              0.1182 0.0102 0.0137 0.0303 0.1246 0.3509 0.6190
-    gana                     TT     TT     TT     TT     CF     CF     CF
+    interacciones en train:   0      1      2     3-5   6-20  21-100   101+
+    filas de test:          4249   1211    831   1661   3208   3828   2879
+    CF                     0.0015 0.0039 0.0080 0.0241 0.1403 0.4308 0.6767
+    Two-Tower              0.2000 0.0085 0.0265 0.0458 0.1399 0.3324 0.5904
+    gana                     TT     TT     TT     TT   empate   CF     CF
 
-El cruce esta limpio entre 5 y 6 interacciones. Este modelo puntua cada
-candidato con el modelo que gana en SU segmento: Two-Tower si el libro
-tiene <= `umbral` interacciones en train, CF si tiene mas.
+El cruce cae entre "3-5" y "6-20", donde los dos empatan (0.1403 vs 0.1399).
+Este modelo puntua cada candidato con el modelo que gana en SU segmento:
+Two-Tower si el libro tiene <= `umbral` interacciones en train, CF si tiene mas.
+
+OJO al leer esa tabla junto con la del router: **el router NO es el maximo de
+cada segmento** (0.1527 en el segmento frio contra 0.2000 del Two-Tower solo, y
+0.1056 en 6-20 contra ~0.14 de ambos). No es un error: los percentiles se
+calculan DENTRO del conjunto de candidatos, asi que un libro frio puntuado por
+el Two-Tower compite contra libros calidos puntuados por CF, y puede perder su
+lugar aunque en un ranking puro del Two-Tower lo hubiera conservado. Conmutar
+tiene un costo de coherencia; el router gana en AGREGADO porque el canje le
+resulta favorable (resigna ~0.047 en el segmento frio y recupera +0.043 y
++0.068 en los dos calidos, que juntos pesan mas). Esto explica por que su
+ventaja sobre el Two-Tower es chica e inconsistente.
 
 A diferencia del hibrido lineal de `hybrid.py` (que promedia scores y no
 le gana a CF en ningun punto), aca no se mezclan escalas: se elige una
@@ -35,11 +49,19 @@ from src.models.cf_classic import CFClassicRecommender
 from src.models.two_tower import TwoTowerRecommender
 
 # <= UMBRAL interacciones en train -> Two-Tower; > UMBRAL -> CF.
-# Elegido en validacion (2026-09-09): la curva de cruce de hit@10 se da entre
-# 5 y 6, pero el optimo del router completo esta en 10 (NDCG 0.4243 vs 0.4229
-# con 5 y 0.4223 con 15) -- conviene cederle al Two-Tower un poco mas de rango
-# del que gana item a item, porque tambien ordena mejor DENTRO del segmento
-# frio. Barrido 0/5/10/15/20/30/50: muy plano entre 0 y 30, cae en 50.
+# Elegido en validacion; re-verificado el 2026-09-16 con el Two-Tower actual
+# (`experimentos/11_umbral_router.py` -> `resultados/umbral_router.csv`):
+#
+#     umbral:   0      5     10     20     30     50    100
+#     NDCG:  0.4262 0.4266 0.4269 0.4286 0.4290 0.4266 0.4209
+#
+# El maximo esta en 30, pero supera a 10 por +0.0021: por debajo del ruido
+# entre corridas (~0.003), asi que no se adopta. La curva es plana entre 0 y 50
+# y converge al Two-Tower puro con umbral alto, como corresponde.
+#
+# Dato que conviene tener presente: con umbral=0 -- enrutar SOLO los items sin
+# ninguna interaccion -- ya se captura el 89% de la ganancia sobre CF. El aporte
+# no depende de haber acertado el umbral, sino de separar el caso estructural.
 UMBRAL_DEFAULT = 10
 
 
@@ -52,6 +74,7 @@ class RouterRecommender(BaseRecommender):
         cf: CFClassicRecommender | None = None,
         tt: TwoTowerRecommender | None = None,
         seed: int = 42,
+        **tt_overrides,
     ):
         """`cf`/`tt` ya entrenados se reusan tal cual (util para no reentrenar
         en los barridos de umbral); si no se pasan, se crean con la config
@@ -69,20 +92,28 @@ class RouterRecommender(BaseRecommender):
         self.seed = seed
         self.cf = cf
         self.tt = tt
+        # overrides para el Two-Tower interno (ej. use_editorial=True), encima
+        # de la config final -- mismo mecanismo que crear_modelo.
+        self.tt_overrides = tt_overrides
         self.pop: dict[str, int] = {}
         self.media_global = 0.0
 
     def fit(self, train: pd.DataFrame, config: dict | None = None) -> None:
         self.media_global = float(train["rating"].mean())
         self.pop = train.groupby("id_libro").size().to_dict()
+        # Los submodelos se construyen desde config_final, NO con parametros
+        # escritos a mano (2026-09-14). Estaban hardcodeados con epochs=5 y
+        # quedaron desincronizados cuando la config final del Two-Tower paso a
+        # epochs=10: la fila del router de la tabla maestra corria con un
+        # Two-Tower adentro peor entrenado que el de su propia fila. Import
+        # diferido para no crear un ciclo config_final <-> router.
+        from src.config_final import crear_modelo
+
         if self.cf is None:
-            self.cf = CFClassicRecommender(seed=self.seed)
+            self.cf = crear_modelo("cf_classic", seed=self.seed)
             self.cf.fit(train)
         if self.tt is None:
-            self.tt = TwoTowerRecommender(
-                content_source="resumen", use_genero=True, use_autor=True,
-                n_negativos=8, cs_drop=0.3, emb_dim=128, epochs=5, seed=self.seed,
-            )
+            self.tt = crear_modelo("two_tower", seed=self.seed, **self.tt_overrides)
             self.tt.fit(train)
 
     def predict_rating(self, id_lector: str, id_libro: str) -> float:

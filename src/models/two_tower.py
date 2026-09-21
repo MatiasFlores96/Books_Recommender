@@ -96,6 +96,14 @@ def load_content(content_source: str, criticas_variant: str = "final") -> tuple[
 
     if content_source == "resumen":
         return _load_embedding_source(RESUMEN_EMB_PATH, RESUMEN_IDX_PATH)
+    if content_source == "resumen_512":
+        # Mismo modelo y mismo texto, con la ventana de contexto en 512 en vez
+        # de 128: recupera el 38,4% de los tokens que el default descarta.
+        # Ver content_based.build_embeddings_cache(max_seq_length=512).
+        return _load_embedding_source(
+            PROCESSED_DIR / "embeddings_resumen_512.npy",
+            PROCESSED_DIR / "embeddings_resumen_512_index.parquet",
+        )
     if content_source == "criticas_texto":
         return _load_embedding_source(crit_emb, crit_idx)
     if content_source == "ambos":
@@ -129,7 +137,56 @@ def load_content(content_source: str, criticas_variant: str = "final") -> tuple[
             else:
                 combinado[pos] = emb_r[idx_r[libro]]
         return combinado, {b: i for i, b in enumerate(union)}
+    if content_source in ("criticas_polaridad", "ambos_polaridad"):
+        # Dos centroides por libro ([positivas|negativas], 1536d) en vez de un
+        # promedio unico -- ver content_based.build_criticas_polaridad_cache.
+        sufijo = "polaridad" if criticas_variant == "final" else "polaridad_tune"
+        emb_p, idx_p = _load_embedding_source(
+            PROCESSED_DIR / f"embeddings_criticas_{sufijo}.npy",
+            PROCESSED_DIR / f"embeddings_criticas_{sufijo}_index.parquet",
+        )
+        if content_source == "criticas_polaridad":
+            return emb_p, idx_p
+        emb_r, idx_r = _load_embedding_source(RESUMEN_EMB_PATH, RESUMEN_IDX_PATH)
+        dim_r, dim_p = emb_r.shape[1], emb_p.shape[1]
+        union = list(set(idx_r) | set(idx_p))
+        combinado = np.zeros((len(union), dim_r + dim_p), dtype=np.float32)
+        for pos, libro in enumerate(union):
+            if libro in idx_r:
+                combinado[pos, :dim_r] = emb_r[idx_r[libro]]
+            if libro in idx_p:
+                combinado[pos, dim_r:] = emb_p[idx_p[libro]]
+        return combinado, {b: i for i, b in enumerate(union)}
     raise ValueError(f"content_source desconocido: {content_source}")
+
+
+def load_sentimiento(criticas_variant: str = "final") -> tuple[np.ndarray, dict[str, int]]:
+    """Sentimiento agregado por libro: dos columnas, polaridad e indicador de
+    presencia. Ver content_based.build_sentimiento_por_libro para por que son
+    dos y no una (sin el indicador, "sin criticas" es indistinguible de
+    "criticas neutras")."""
+    sufijo = "" if criticas_variant == "final" else "_tune"
+    d = pd.read_parquet(PROCESSED_DIR / f"sentimiento_por_libro{sufijo}.parquet")
+    return (d[["polaridad", "tiene"]].to_numpy(dtype=np.float32),
+            {b: i for i, b in enumerate(d["id_libro"])})
+
+
+def load_user_criticas_profile(
+    lector_idx: dict[str, int], criticas_variant: str = "final"
+) -> np.ndarray:
+    """Perfil de lector a partir de lo que ESCRIBIO (2026-09-14), alineado al
+    orden de `lector_idx`. Lector sin criticas usables -> vector cero, igual
+    criterio que build_user_content_profile. Ver
+    content_based.build_user_criticas_profile_cache para como se construye."""
+    sufijo = "" if criticas_variant == "final" else "_tune"
+    emb = np.load(PROCESSED_DIR / f"perfil_lector_criticas{sufijo}.npy")
+    idx = pd.read_parquet(PROCESSED_DIR / f"perfil_lector_criticas{sufijo}_index.parquet")
+    por_lector = {l: i for i, l in enumerate(idx["id_lector"])}
+    perfiles = np.zeros((len(lector_idx), emb.shape[1]), dtype=np.float32)
+    for lector, fila in lector_idx.items():
+        if (i := por_lector.get(lector)) is not None:
+            perfiles[fila] = emb[i]
+    return perfiles
 
 
 def build_user_content_profile(
@@ -263,25 +320,42 @@ class ContentUserTower(keras.Model):
 
 
 class ContentItemTower(keras.Model):
-    """`num_autores>0` agrega un embedding de AUTOR (2026-09-09): el autor de
-    un libro nuevo SI se conoce, y el 61,3% de las filas cold-start de test
-    son de un autor que ya aparece en train -- señal fuerte que la torre
-    ignoraba. Se implementa como embedding aprendido (21.048 autores, un
-    one-hot seria inviable) y, a proposito, **`cs_drop` NO lo apaga**: apagar
-    solo el id_emb y dejar vivo el autor es justo lo que le enseña al modelo
-    a apoyarse en el autor cuando el item es frio. Indice 0 = autor
-    desconocido, se fuerza a cero (no aporta ruido de un vector sin entrenar)."""
+    """`cat_sizes` agrega un embedding aprendido por cada ATRIBUTO CATEGORICO
+    del item (2026-09-09 autor; 2026-09-14 generalizado a varios).
 
-    def __init__(self, num_items: int, content_dim: int, emb_dim: int = 64, cs_drop: float = 0.3, l2: float = 0.0, num_autores: int = 0, **kwargs):
+    Motivacion original (autor): el autor de un libro nuevo SI se conoce, y el
+    65,7% de las filas cold-start de test son de un autor que ya aparece en
+    train -- señal fuerte que la torre ignoraba. Un one-hot de 21.048 autores
+    seria inviable, de ahi el embedding.
+
+    A proposito, **`cs_drop` NO los apaga**: apagar solo el id_emb y dejar
+    vivos los categoricos es justo lo que le enseña al modelo a apoyarse en
+    ellos cuando el item es frio. Indice 0 = valor desconocido, se fuerza a
+    cero (no aporta ruido de un vector sin entrenar).
+
+    `cat_sizes` es una lista con el cardinal (+1 por el indice 0) de cada
+    columna, en el mismo orden en que vienen las columnas de `cat_ids`.
+    Lista vacia = sin categoricos, equivalente a la torre pre-2026-09-09."""
+
+    def __init__(self, num_items: int, content_dim: int, emb_dim: int = 64, cs_drop: float = 0.3, l2: float = 0.0, cat_sizes=(), cat_drop: float = 0.0, cat_dim: int | None = None, **kwargs):
         super().__init__(**kwargs)
         half = emb_dim // 2
         reg = regularizers.l2(l2) if l2 > 0 else None
-        self.num_autores = num_autores
-        self.autor_dim = emb_dim // 4 if num_autores else 0
-        if num_autores:
-            self.autor_emb = layers.Embedding(num_autores, self.autor_dim, embeddings_regularizer=reg)
+        self.cat_sizes = tuple(cat_sizes)
+        # cat_drop (2026-09-14): mismo mecanismo que cs_drop pero sobre los
+        # categoricos. Motivacion medida: `autor` mejora +68% los libros frios
+        # de autor conocido pero EMPEORA -0,047 los de autor no visto (38,7%
+        # de las filas cold) -- el modelo aprende a depender del autor y el
+        # indice 0 lo deja sin nada. Apagarlo a veces en entrenamiento deberia
+        # forzarlo a mantener una via de respaldo por contenido. Nunca probado.
+        self.cat_drop = cat_drop
+        self.cat_dim = (cat_dim if cat_dim is not None else emb_dim // 4) if self.cat_sizes else 0
+        self.cat_embs = [
+            layers.Embedding(n, self.cat_dim, embeddings_regularizer=reg) for n in self.cat_sizes
+        ]
         self.id_emb = layers.Embedding(num_items, half, embeddings_regularizer=reg)
         self.cs_dropout = ColdStartDropout(cs_drop)
+        self.cat_dropout = ColdStartDropout(cat_drop)
         self.content_net = keras.Sequential(
             [
                 layers.Dense(128, activation="gelu", kernel_regularizer=reg),
@@ -292,28 +366,34 @@ class ContentItemTower(keras.Model):
         )
         self.proj = keras.Sequential([layers.Dense(emb_dim, kernel_regularizer=reg), layers.LayerNormalization()])
 
-    def _autor_vec(self, autor_ids):
-        """Embedding de autor, con el indice 0 (desconocido) forzado a cero."""
-        vec = layers.Flatten()(self.autor_emb(autor_ids))
-        conocido = keras.ops.cast(keras.ops.reshape(autor_ids, (-1, 1)) > 0, vec.dtype)
-        return vec * conocido
+    def _cat_vec(self, cat_ids):
+        """cat_ids: (batch, n_cats), una columna por atributo categorico.
+        El indice 0 (valor desconocido) se fuerza a cero en cada columna."""
+        vecs = []
+        for j, emb in enumerate(self.cat_embs):
+            col = cat_ids[:, j : j + 1]                      # (batch, 1)
+            vec = layers.Flatten()(emb(col))                 # (batch, cat_dim)
+            conocido = keras.ops.cast(col > 0, vec.dtype)    # (batch, 1), broadcast
+            vecs.append(vec * conocido)
+        return keras.ops.concatenate(vecs, axis=1) if len(vecs) > 1 else vecs[0]
 
     def call(self, inputs, training=False):
-        item_ids, content_feats, autor_ids = inputs
+        item_ids, content_feats, cat_ids = inputs
         id_vec = layers.Flatten()(self.id_emb(item_ids))
         id_vec = self.cs_dropout(id_vec, training=training)
         content_vec = self.content_net(content_feats, training=training)
         bloques = [id_vec, content_vec]
-        if self.num_autores:
-            # NO pasa por cs_dropout -- ver docstring de la clase.
-            bloques.append(self._autor_vec(autor_ids))
+        if self.cat_sizes:
+            # NO pasa por cs_dropout (el del id) -- ver docstring de la clase.
+            # Con cat_drop>0 tiene su propio dropout, independiente.
+            bloques.append(self.cat_dropout(self._cat_vec(cat_ids), training=training))
         return self.proj(keras.ops.concatenate(bloques, axis=1))
 
-    def get_cold_start_emb(self, content_feats, autor_ids=None):
+    def get_cold_start_emb(self, content_feats, cat_ids=None):
         content_vec = self.content_net(content_feats, training=False)
         bloques = [keras.ops.zeros_like(content_vec), content_vec]
-        if self.num_autores:
-            bloques.append(self._autor_vec(autor_ids))
+        if self.cat_sizes:
+            bloques.append(self._cat_vec(cat_ids))
         return self.proj(keras.ops.concatenate(bloques, axis=1))
 
 
@@ -339,14 +419,16 @@ class TwoTower(keras.Model):
         num_hard_negatives: int | None = None,
         use_id: bool = True,
         user_content_dim: int | None = None,
-        num_autores: int = 0,
+        cat_sizes=(),
+        cat_drop: float = 0.0,
+        cat_dim: int | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
         reg = regularizers.l2(l2) if l2 > 0 else None
         self.list_wise = list_wise
         self.user_content_dim = user_content_dim
-        self.num_autores = num_autores
+        self.cat_sizes = tuple(cat_sizes)
         # user_content_dim=None (default) -> torre de usuario simple, igual
         # que siempre. Si no, torre de usuario CON contenido agregado del
         # historial (ver ContentUserTower / build_user_content_profile).
@@ -365,7 +447,8 @@ class TwoTower(keras.Model):
             self.item_tower = ContentOnlyItemTower(content_dim, emb_dim, l2)
         else:
             self.item_tower = ContentItemTower(
-                num_items, content_dim, emb_dim, cs_drop, l2, num_autores=num_autores
+                num_items, content_dim, emb_dim, cs_drop, l2, cat_sizes=self.cat_sizes,
+                cat_drop=cat_drop, cat_dim=cat_dim,
             )
         if list_wise:
             self.remove_accidental_hits = keras_rs.layers.RemoveAccidentalHits()
@@ -380,30 +463,32 @@ class TwoTower(keras.Model):
 
     def call(self, inputs, training=False):
         # Orden fijo de inputs: user_ids, item_ids, content_feats,
-        # [autor_ids si num_autores], [user_content_feats si user_content_dim].
+        # [cat_ids si cat_sizes], [user_content_feats si user_content_dim].
         user_ids, item_ids, content_feats = inputs[0], inputs[1], inputs[2]
         i = 3
-        # Sin autor se pasa un tensor de ceros, no None: Keras recorre la
-        # estructura de inputs de la sublayer y falla con None adentro.
-        autor_ids = keras.ops.zeros_like(item_ids)
-        if self.num_autores:
-            autor_ids = inputs[i]
+        # Sin categoricos se pasa un tensor de ceros, no None: Keras recorre
+        # la estructura de inputs de la sublayer y falla con None adentro.
+        cat_ids = keras.ops.expand_dims(keras.ops.zeros_like(item_ids), -1)
+        if self.cat_sizes:
+            cat_ids = inputs[i]
             i += 1
+        n_cats = len(self.cat_sizes) or 1
         if self.user_content_dim is not None:
             u = self.user_tower((user_ids, inputs[i]), training=training)  # (batch, emb_dim)
         else:
             u = layers.Flatten()(self.user_tower(user_ids))  # (batch, emb_dim)
 
         if not self.list_wise:
-            v = self.item_tower((item_ids, content_feats, autor_ids), training=training)
+            flat_cat = keras.ops.reshape(cat_ids, (-1, n_cats))
+            v = self.item_tower((item_ids, content_feats, flat_cat), training=training)
             return keras.ops.sum(u * v, axis=1, keepdims=True)
 
         batch = keras.ops.shape(item_ids)[0]
         content_dim = keras.ops.shape(content_feats)[-1]
         flat_ids = keras.ops.reshape(item_ids, (-1, 1))
         flat_content = keras.ops.reshape(content_feats, (-1, content_dim))
-        flat_autor = keras.ops.reshape(autor_ids, (-1, 1))
-        flat_item_emb = self.item_tower((flat_ids, flat_content, flat_autor), training=training)
+        flat_cat = keras.ops.reshape(cat_ids, (-1, n_cats))
+        flat_item_emb = self.item_tower((flat_ids, flat_content, flat_cat), training=training)
         item_embs = keras.ops.reshape(flat_item_emb, (batch, -1, keras.ops.shape(flat_item_emb)[-1]))
 
         u_expand = keras.ops.expand_dims(u, 1)  # (batch, 1, emb_dim)
@@ -443,6 +528,11 @@ class TwoTowerRecommender(BaseRecommender):
         use_user_content: bool = False,
         use_genero: bool = False,
         use_autor: bool = False,
+        use_editorial: bool = False,
+        use_sentimiento: bool = False,
+        user_content_source: str = "items",
+        cat_drop: float = 0.0,
+        cat_dim: int | None = None,
         criticas_variant: str = "final",
         seed: int = 42,
     ):
@@ -478,6 +568,20 @@ class TwoTowerRecommender(BaseRecommender):
         # autor como embedding aprendido en la torre de item (ver
         # ContentItemTower) -- disponible tambien para items frios.
         self.use_autor = use_autor
+        # editorial: mismo mecanismo que autor y MAS cobertura en frio (96,4% de
+        # las filas cold tienen editorial vista en train, vs 65,7% del autor),
+        # asi que apunta justo al segmento donde el autor no llega. 2026-09-14.
+        self.use_editorial = use_editorial
+        # use_sentimiento (2026-09-17): polaridad del texto de las criticas como
+        # ESCALAR (+ indicador), no como embedding de 768 dims. Hipotesis
+        # distinta de las seis ya probadas -- ver
+        # content_based.build_sentimiento_cache. Se concatena al vector de
+        # contenido igual que el one-hot de genero.
+        self.use_sentimiento = use_sentimiento
+        assert user_content_source in ("items", "criticas"), user_content_source
+        self.user_content_source = user_content_source
+        self.cat_drop = cat_drop
+        self.cat_dim = cat_dim
         self.objetivo = objetivo
         self.emb_dim = emb_dim
         self.cs_drop = cs_drop
@@ -557,6 +661,17 @@ class TwoTowerRecommender(BaseRecommender):
                     if libro in genero_libro_idx:
                         combinado[idx, dim_contenido:] = genero_onehot[genero_libro_idx[libro]]
                 self.content_embeddings = combinado
+
+            if self.use_sentimiento:
+                # mismo patron que genero: 2 columnas extra al vector de contenido
+                sent, sent_idx = load_sentimiento(self.criticas_variant)
+                dim_prev = self.content_embeddings.shape[1]
+                combinado = np.zeros((len(self.content_libro_idx), dim_prev + 2), dtype=np.float32)
+                for libro, idx in self.content_libro_idx.items():
+                    combinado[idx, :dim_prev] = self.content_embeddings[idx]
+                    if libro in sent_idx:
+                        combinado[idx, dim_prev:] = sent[sent_idx[libro]]
+                self.content_embeddings = combinado
             # Two-Tower necesita contenido para cada item -> restringido a
             # libros con contenido disponible en la fuente elegida.
             train = train[train["id_libro"].isin(self.content_libro_idx)].copy()
@@ -577,31 +692,47 @@ class TwoTowerRecommender(BaseRecommender):
             )
             content_dim = self.content_embeddings.shape[1]
 
-        if self.use_autor:
-            # indice 1..N para autores vistos en train, 0 = desconocido (ver
-            # ContentItemTower). El autor de un libro frio se conoce, asi que
-            # esto transfiere a los items nunca vistos cuyo autor si esta.
-            autor_por_libro = (
-                pd.read_parquet(UNIVERSO_PATH).set_index("id_libro")["autor"].to_dict()
-            )
-            autores_train = sorted(
-                {a for b in libros_train if (a := autor_por_libro.get(b)) is not None}
-            )
-            self.autor_idx = {a: i + 1 for i, a in enumerate(autores_train)}
-            self._autor_por_libro = autor_por_libro
-            num_autores = len(self.autor_idx) + 1
-            autor_idx_por_libro_train = np.array(
-                [self.autor_idx.get(autor_por_libro.get(b), 0) for b in libros_train],
-                dtype=np.int32,
-            )
+        # Atributos categoricos del item. Indice 1..N para los valores vistos
+        # en train, 0 = desconocido (ver ContentItemTower). El valor de un
+        # libro frio se conoce igual, asi que esto transfiere a los items
+        # nunca vistos cuya categoria si aparece en train.
+        self._cat_cols = [
+            c for c, activo in (("autor", self.use_autor), ("editorial", self.use_editorial)) if activo
+        ]
+        if self._cat_cols:
+            meta = pd.read_parquet(UNIVERSO_PATH).set_index("id_libro")
+            self._cat_por_libro = {c: meta[c].to_dict() for c in self._cat_cols}
+            self.cat_idx = {}
+            cat_sizes, columnas = [], []
+            for c in self._cat_cols:
+                d = self._cat_por_libro[c]
+                # v == v descarta NaN (editorial tiene 25 nulos en el universo)
+                vistos = sorted(
+                    {v for b in libros_train if (v := d.get(b)) is not None and v == v}
+                )
+                self.cat_idx[c] = {v: i + 1 for i, v in enumerate(vistos)}
+                cat_sizes.append(len(vistos) + 1)
+                columnas.append(
+                    np.array([self.cat_idx[c].get(d.get(b), 0) for b in libros_train], dtype=np.int32)
+                )
+            cat_idx_por_libro_train = np.stack(columnas, axis=1)  # (n_libros_train, n_cats)
         else:
-            num_autores = 0
+            cat_sizes = []
 
         if self.use_user_content:
-            self.user_content_profile = build_user_content_profile(
-                train, self.lector_idx, self.content_embeddings, self.content_libro_idx
+            # "items"    -> promedio del contenido de los libros que puntuo
+            #               (probado 2026-09-08: negativo en las 4 metricas).
+            # "criticas" -> promedio de lo que el lector ESCRIBIO (2026-09-14).
+            #               Es otra señal: el resumen editorial de lo que lei
+            #               no dice lo mismo que lo que yo escribi sobre eso.
+            self.user_content_profile = (
+                load_user_criticas_profile(self.lector_idx, self.criticas_variant)
+                if self.user_content_source == "criticas"
+                else build_user_content_profile(
+                    train, self.lector_idx, self.content_embeddings, self.content_libro_idx
+                )
             )
-            user_content_dim = self.content_embeddings.shape[1]
+            user_content_dim = self.user_content_profile.shape[1]
             user_content_train = self.user_content_profile[u]
         else:
             self.user_content_profile = None
@@ -611,7 +742,7 @@ class TwoTowerRecommender(BaseRecommender):
             self.model = TwoTower(
                 len(lectores), len(libros_train), content_dim, self.emb_dim, self.cs_drop, self.l2,
                 list_wise=False, use_id=self.use_id, user_content_dim=user_content_dim,
-                num_autores=num_autores,
+                cat_sizes=cat_sizes, cat_drop=self.cat_drop, cat_dim=self.cat_dim,
             )
             content_train = (
                 np.zeros((len(i_train), 1), dtype=np.float32)
@@ -621,8 +752,8 @@ class TwoTowerRecommender(BaseRecommender):
             y = train["rating"].to_numpy(dtype=np.float32)
             self.model.compile(optimizer=self._build_optimizer(len(i_train)))
             inputs = [u.reshape(-1, 1).astype(np.int32), i_train.reshape(-1, 1).astype(np.int32), content_train]
-            if self.use_autor:
-                inputs.append(autor_idx_por_libro_train[i_train].reshape(-1, 1))
+            if self._cat_cols:
+                inputs.append(cat_idx_por_libro_train[i_train])  # (n, n_cats)
             if self.use_user_content:
                 inputs.append(user_content_train)
             self.model.fit(
@@ -639,7 +770,8 @@ class TwoTowerRecommender(BaseRecommender):
             self.model = TwoTower(
                 len(lectores), len(libros_train), content_dim, self.emb_dim, self.cs_drop, self.l2,
                 list_wise=True, num_hard_negatives=self.num_hard_negatives, use_id=self.use_id,
-                user_content_dim=user_content_dim, num_autores=num_autores,
+                user_content_dim=user_content_dim, cat_sizes=cat_sizes,
+                cat_drop=self.cat_drop, cat_dim=self.cat_dim,
             )
             n = len(u)
             list_size = 1 + self.n_negativos
@@ -655,8 +787,9 @@ class TwoTowerRecommender(BaseRecommender):
 
             self.model.compile(optimizer=self._build_optimizer(n))
             inputs = [u.reshape(-1, 1).astype(np.int32), item_ids_matrix, content_matrix]
-            if self.use_autor:
-                inputs.append(autor_idx_por_libro_train[item_ids_matrix])
+            if self._cat_cols:
+                # (n, list_size, n_cats)
+                inputs.append(cat_idx_por_libro_train[item_ids_matrix])
             if self.use_user_content:
                 inputs.append(user_content_train)
             self.model.fit(
@@ -687,14 +820,20 @@ class TwoTowerRecommender(BaseRecommender):
         es_warm = np.array([b in self._libro_idx_train for b in todos])
         embs = np.zeros((len(todos), self.emb_dim), dtype=np.float32)
 
-        # El autor SI se conoce para un libro frio -- es justo el punto de
-        # use_autor: un item nunca visto cuyo autor esta en train hereda su
-        # embedding (61,3% de las filas cold-start de test, ver resultados.md).
-        if self.use_autor:
-            autores = np.array(
-                [self.autor_idx.get(self._autor_por_libro.get(b), 0) for b in todos],
-                dtype=np.int32,
-            ).reshape(-1, 1)
+        # Los categoricos SI se conocen para un libro frio -- es justo el
+        # punto: un item nunca visto cuyo autor/editorial esta en train hereda
+        # su embedding (65,7% / 96,4% de las filas cold-start, ver resultados.md).
+        if self._cat_cols:
+            autores = np.stack(
+                [
+                    np.array(
+                        [self.cat_idx[c].get(self._cat_por_libro[c].get(b), 0) for b in todos],
+                        dtype=np.int32,
+                    )
+                    for c in self._cat_cols
+                ],
+                axis=1,
+            )
         else:
             autores = np.zeros((len(todos), 1), dtype=np.int32)
 

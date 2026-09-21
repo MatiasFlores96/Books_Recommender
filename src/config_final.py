@@ -21,9 +21,21 @@ PROCESSED_DIR = Path(__file__).resolve().parent.parent / "data" / "processed"
 # Config final de cada modelo, elegida SIEMPRE en train_tune/validation,
 # nunca mirando test. La referencia de cada eleccion esta en resultados.md.
 CONFIG_FINAL = {
-    "popularity": {},
+    # m=2000, no el 20 original: re-tuneo 2026-09-13 bajo protocolo comun.
+    # La curva llega a un plateau en 2000-10000 (NDCG 0.4392-0.4393, la
+    # diferencia entre ellos es ruido); se toma el menor por parsimonia.
+    # El 20 era un default nunca tuneado: la baseline estaba subtuneada.
+    "popularity": {"m": 2000},
     "item_knn": {"k": 2000, "shrink": 1000},
-    "cf_classic": {},  # defaults ya tuneados en cf_classic.py
+    # CF es el unico modelo cuyos hiperparametros tuneados viven como DEFAULTS
+    # DE LA CLASE (cf_classic.py: svd_factors=20, svd_reg_all=0.1, als_factors=10,
+    # als_iterations=15, als_regularization=0.05) en vez de aca. Se deja asi a
+    # proposito para no duplicarlos en dos lugares, que es como se desincronizan.
+    # 2026-09-14: habia una clave "cf_classic_rmse_params" que parecia
+    # autoritativa y no la leia nadie -- eliminada.
+    "cf_classic": {},
+    # alias: misma clase, se tunea contra RMSE en vez de NDCG (ver 03_tuning)
+    "cf_classic_rmse": {},
     "content_based": {"content_source": "resumen"},
     "neural_cf_ranking": {"objetivo": "ranking", "l2": 0.0, "epochs": 5},
     "neural_cf_regression": {"objetivo": "regression", "l2": 0.01, "epochs": 20},
@@ -31,15 +43,38 @@ CONFIG_FINAL = {
         "content_source": "resumen",
         "use_genero": True,
         "use_autor": True,
+        # use_editorial adoptado 2026-09-14: +0.0040 NDCG y +0.0072 Recall en
+        # validacion, 3/3 seeds en ambas metricas (mismo estandar con el que se
+        # adopto epochs=10). Aporte chico y explicado: NMI(autor, editorial)=0.652
+        # -- un autor publica casi siempre con la misma editorial, asi que donde
+        # ambos se conocen es informacion repetida. Su valor esta en el segmento
+        # que el autor no cubre (96,4% de las filas frias tienen editorial vista
+        # en train, contra 65,7% del autor). Ver resultados.md, "Features nuevas".
+        "use_editorial": True,
         "n_negativos": 8,
         "cs_drop": 0.3,
         "emb_dim": 128,
-        "epochs": 5,
+        # epochs=10 (no 5): re-tuneo 2026-09-13 bajo protocolo comun, verificado
+        # con 3 seeds (+0.0055, gana 3/3) para descartar que fuera el ruido de
+        # ~0.003 entre corridas. cs_drop=0.5 y n_negativos=16 tambien "mejoraban"
+        # pero por +0.0017 y +0.0016, dentro del ruido: no se adoptan.
+        "epochs": 10,
     },
     "two_tower_regression": {
         "objetivo": "regression",
         "content_source": "resumen",
         "use_genero": True,
+        # Categoricos adoptados 2026-09-14: esta variante nunca los habia
+        # recibido (se incorporaron pensando en cold-start de ranking), asi que
+        # la fila de regresion de la tabla maestra era otra ARQUITECTURA, no
+        # solo otro objetivo. Al agregarlos: NDCG 0.2015 -> 0.2265 (3/3 seeds),
+        # hit_cold 0.0461 -> 0.1096 (2,4x) y RMSE practicamente igual
+        # (1.8339 -> 1.8323) -- que es la metrica que esta variante optimiza.
+        # Mejora el ranking sin pagar nada en su objetivo propio.
+        # l2 se deja en 0.001 (elegido contra RMSE): con categoricos, l2=0.0
+        # da +0.0016 NDCG y -0.0011 RMSE, ruido y mezclado por seed.
+        "use_autor": True,
+        "use_editorial": True,
         "cs_drop": 0.3,
         "emb_dim": 128,
         "epochs": 10,
@@ -86,7 +121,7 @@ def crear_modelo(nombre: str, seed: int = 42, **overrides):
         from src.models.item_knn import ItemKNNRecommender
 
         return ItemKNNRecommender(seed=seed, **cfg)
-    if nombre == "cf_classic":
+    if nombre.startswith("cf_classic"):
         from src.models.cf_classic import CFClassicRecommender
 
         return CFClassicRecommender(seed=seed, **cfg)

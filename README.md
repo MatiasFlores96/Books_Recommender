@@ -19,33 +19,80 @@ conda activate books-recsys
 
 ## Reproducir los resultados
 
-El pipeline de datos parte de `data.db` (SQLite con lo scrapeado):
+Todo número reportado en la tesis sale de un script de este repositorio. La
+cadena completa, en orden, partiendo de `data.db` (SQLite con lo scrapeado):
+
+### 1. Datos
 
 ```bash
-python -m src.data.preprocessing    # limpia y escribe data/processed/
-python -m src.data.splitting        # splits temporales
-python -m src.data.anonimizar       # seudonimiza lectores (Ley 25.326)
+python -m src.data.preprocessing        # limpia y escribe data/processed/
+python -m src.data.splitting            # train/test (≤2024 · 2025+) y train_tune/validation (≤2022 · 2023-24)
+python -m src.data.splitting --comunes  # filtra los cuatro al PROTOCOLO COMÚN (*_comun.parquet)
+python -m src.data.anonimizar           # seudonimiza lectores (Ley 25.326); idempotente
 ```
 
-Los embeddings de contenido se cachean una sola vez (~45 min cada uno en CPU):
+`--comunes` no es opcional: **todos los experimentos cargan los `*_comun`**, que
+son los splits restringidos a los libros con resumen editorial — el subconjunto
+que todos los modelos pueden representar. Sin ese paso no hay nada que correr.
+`--comunes --verificar` compara contra los archivos existentes sin escribir.
+
+`anonimizar` reescribe también los splits, así que puede correrse antes o
+después de generarlos.
+
+### 2. Embeddings de contenido
+
+Se cachean una sola vez. `resumen` y `criticas` tardan ~45 min y ~1 h 40 en CPU;
+los otros dos reusan el caché por crítica y son cuestión de segundos.
 
 ```bash
-python -c "from src.models.content_based import build_embeddings_cache; build_embeddings_cache()"
-python -c "from src.models.content_based import build_criticas_embeddings_cache; build_criticas_embeddings_cache()"
+python -m src.models.content_based todos   # las cuatro etapas en orden
 ```
 
-Después, cada script de `experimentos/` regenera una tabla de la tesis:
+O una por vez: `resumen`, `criticas`, `polaridad`, `perfil-lector`. Las dos
+últimas dependen de que `criticas` haya corrido antes.
+
+### 3. Experimentos
+
+Cada script regenera una tabla del capítulo de resultados y escribe su csv en
+`resultados/`. Son independientes entre sí salvo donde se indica.
+
+| Script | Qué produce |
+|---|---|
+| `01_tabla_maestra.py` | tabla principal, 9 modelos × 5 semillas |
+| `02_h1_multiseed.py` | H1 con 10 semillas y Wilcoxon por usuario |
+| `03_tuning.py` | barrido de hiperparámetros de todos los modelos (validación) |
+| `04_calibracion.py` | demuestra que el RMSE de los modelos de ranking es escala |
+| `05_features_nuevas.py` | editorial, críticas por polaridad, perfil de lector |
+| `06_hiperparametros_nunca_tuneados.py` | auditoría de los 8 ejes nunca barridos del Two-Tower |
+| `07_revalidacion_negativos.py` | ablación de torres + híbrido lineal |
+| `08_objetivo_controlado.py` | atribución objetivo vs arquitectura |
+| `09_metricas_completas.py` | las dos tablas de métricas (sampleado y catálogo completo) |
+| `10_router_pareado.py` | significancia del router contra sus componentes |
+| `11_umbral_router.py` | barrido del umbral de conmutación |
+| `12_robustez_temporal.py` | réplica en la ventana 2024 |
+| `13_intervalos_y_segmentos.py` | intervalos por bootstrap + cold-start de lector |
+| `14_costo_computacional.py` | entrenamiento, inferencia y memoria |
+| `15_curva_de_cruce.py` | hit@10 por temperatura del ítem (motiva el router) |
+| `16_graficos.py` | emite los SVG de los gráficos desde los csv |
 
 ```bash
-python experimentos/01_tabla_maestra.py     # tabla maestra (todos los modelos)
-python -m pytest tests/ -v                  # invariantes metodológicos
+python -u experimentos/01_tabla_maestra.py
+python -m pytest tests/ -v                  # 16 invariantes metodológicos
 ```
+
+Los scripts largos conviene correrlos con `-u` para ver el avance.
 
 Un modelo suelto se corre por configuración:
 
 ```bash
 python src/experiment.py configs/runs/router_final.yaml
 ```
+
+### Qué NO es reproducible
+
+El scraping original (`scraping/00`–`05`) depende del sitio en vivo y de su
+estructura HTML en 2026; se conserva como documentación del origen de los datos,
+no como paso reproducible. Todo lo que viene después parte de `data.db`.
 
 ## Estructura
 

@@ -24,7 +24,7 @@ from src.models.base import BaseRecommender
 class CFClassicRecommender(BaseRecommender):
     def __init__(
         self,
-        svd_factors: int = 50,
+        svd_factors: int = 20,
         svd_reg_all: float = 0.1,
         als_factors: int = 10,
         als_iterations: int = 15,

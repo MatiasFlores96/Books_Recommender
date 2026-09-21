@@ -1,0 +1,11 @@
+modelo,parametro,valor,ndcg@10,mejora
+cf_classic,(config actual),-,0.40191483889878743,0.0
+cf_classic,svd_reg_all,0.05,0.40191483889878743,0.0
+cf_classic,svd_reg_all,0.1,0.40191483889878743,0.0
+cf_classic,svd_reg_all,0.15,0.40191483889878743,0.0
+cf_classic,als_factors,10,0.40191483889878743,0.0
+cf_classic,als_factors,20,0.40114303097623577,-0.0007718079225516594
+cf_classic,als_factors,50,0.4001129907941148,-0.0018018481046726542
+cf_classic,als_regularization,0.01,0.4019048158138749,-1.0023084912547109e-05
+cf_classic,als_regularization,0.05,0.40191483889878743,0.0
+cf_classic,als_regularization,0.1,0.4018454836489993,-6.935524978812779e-05

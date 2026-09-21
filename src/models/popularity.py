@@ -11,8 +11,8 @@ from src.models.base import BaseRecommender
 
 
 class PopularityRecommender(BaseRecommender):
-    def __init__(self, m: int = 20):
-        self.m = m  # umbral minimo de valoraciones para el Bayesian average
+    def __init__(self, m: int = 2000):
+        self.m = m  # peso del prior en el Bayesian average (tuneado 2026-09-13)
         self.media_por_libro: dict[str, float] = {}
         self.conteo_por_libro: dict[str, int] = {}
         self.media_global: float = 0.0
@@ -30,6 +30,8 @@ class PopularityRecommender(BaseRecommender):
         v = self.conteo_por_libro.get(id_libro, 0)
         r = self.media_por_libro.get(id_libro, self.media_global)
         m, c = self.m, self.media_global
+        if v + m == 0:  # m=0 y libro sin valoraciones -> sin evidencia
+            return c
         return (v / (v + m)) * r + (m / (v + m)) * c
 
     def rank_topk(self, id_lector: str, candidatos: list[str], k: int) -> list[str]:

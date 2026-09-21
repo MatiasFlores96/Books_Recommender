@@ -100,5 +100,65 @@ def main():
     validation.to_parquet(PROCESSED_DIR / "validation.parquet", index=False)
 
 
+
+def construir_splits_comunes(verificar: bool = False) -> None:
+    """Genera los `*_comun.parquet` del PROTOCOLO COMUN (2026-09-16).
+
+    Por que existe esta funcion: `config_final.py` la venia referenciando por
+    nombre desde el 2026-09-09, pero NO EXISTIA -- los cuatro archivos se habian
+    generado con un comando suelto que nunca quedo guardado. O sea que la base
+    de datos sobre la que corre absolutamente todo el capitulo de resultados no
+    se podia regenerar desde el repositorio. Es el mismo modo de falla que ya
+    aparecio con el cache de resumenes, el indice de criticas y la tabla
+    maestra, pero en el lugar mas profundo posible.
+
+    El filtro, verificado por ingenieria inversa contra los archivos existentes
+    (reproduce los cuatro fila por fila): se conservan las interacciones cuyo
+    `id_libro` tiene embedding de `resumen`.
+
+    Por que ese filtro y no otro: es el subconjunto que TODOS los modelos pueden
+    representar. Sin el, el Two-Tower y el content-based entrenan sobre menos
+    libros que CF (los que no tienen resumen no tienen vector), y la comparacion
+    mide en parte esa asimetria en vez de los modelos. Medido en su momento: el
+    filtro asimetrico favorecia a los otros modelos (CF -0.0038, NCF -0.0017,
+    Popularidad -0.0057 al aplicarles el mismo filtro), asi que igualarlo va en
+    contra del modelo propuesto.
+
+    `verificar=True` compara contra los archivos ya existentes en vez de
+    sobreescribirlos -- util para confirmar que la funcion reproduce lo que
+    genero los resultados publicados.
+    """
+    idx = pd.read_parquet(PROCESSED_DIR / "embeddings_resumen_index.parquet")
+    con_embedding = set(idx["id_libro"])
+    print(f"Libros con embedding de resumen: {len(con_embedding)}")
+
+    for nombre in ["train", "test", "train_tune", "validation"]:
+        origen = PROCESSED_DIR / f"{nombre}.parquet"
+        destino = PROCESSED_DIR / f"{nombre}_comun.parquet"
+        d = pd.read_parquet(origen)
+        filtrado = d[d["id_libro"].isin(con_embedding)].reset_index(drop=True)
+        print(f"  {nombre:11s} {len(d):7d} -> {len(filtrado):7d} "
+              f"({100 * len(filtrado) / len(d):.2f}% conservado)")
+
+        if verificar:
+            if not destino.exists():
+                print(f"    FALTA {destino.name}")
+                continue
+            actual = pd.read_parquet(destino).reset_index(drop=True)
+            igual = len(actual) == len(filtrado) and actual["id_libro"].equals(filtrado["id_libro"])
+            print(f"    {'coincide con el archivo existente' if igual else '*** NO COINCIDE ***'}")
+        else:
+            filtrado.to_parquet(destino, index=False)
+            print(f"    guardado {destino.name}")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+
+    # sin argumentos -> regenera train/test/train_tune/validation desde
+    # interacciones. `--comunes` -> genera solo los *_comun a partir de esos.
+    # `--comunes --verificar` -> no escribe nada, solo compara.
+    if "--comunes" in sys.argv:
+        construir_splits_comunes(verificar="--verificar" in sys.argv)
+    else:
+        main()

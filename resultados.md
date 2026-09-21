@@ -2878,7 +2878,7 @@ mantiene**, es un hallazgo robusto y no un artefacto de los bugs:
 | Two-Tower | 0.0189 | 0.0105 |
 | **Router** | **0.0289** | **0.0215** |
 
-Wilcoxon por usuario: Two-Tower vs CF p=0.034 (**a favor de CF**); Router vs
+**[SUPERADO 2026-09-16: con el Two-Tower actual esta comparacion da p=0.495, o sea EMPATE, no inversion. Ver "Significancia del router".]** Wilcoxon por usuario: Two-Tower vs CF p=0.034 (**a favor de CF**); Router vs
 CF p=0.0011; Router vs Two-Tower p=0.0008 (**a favor del Router en ambas**).
 Confirmado: con negativos sampleados gana el Two-Tower, contra el catálogo
 completo gana CF, y **el Router gana bajo los dos protocolos**.
@@ -2896,7 +2896,7 @@ recomendando lo menos popular:
 
 **Router (5 seeds pareados, protocolo común):** NDCG **0.6116 ± 0.0013**,
 Recall **0.4957 ± 0.0033**, hit_cold 0.1414, hit_warm 0.2769. Gana a los dos
-modelos en 5/5 seeds, en las dos métricas. Wilcoxon **por usuario**: contra
+modelos en 5/5 seeds, en las dos métricas. **[SUPERADO 2026-09-16: contra el Two-Tower actual el router es significativo por usuario en 1/5 seeds, y en Recall la diferencia es +0.0001. Contra CF sigue siendo 5/5.]** Wilcoxon **por usuario**: contra
 CF significativo en **5/5** seeds (p entre 4e-14 y 3e-22); contra el
 Two-Tower en **4/5** para NDCG y 3/5 para Recall (el seed 4 no da
 significativo porque ahí el Two-Tower solo rindió inusualmente bien,
@@ -2929,7 +2929,7 @@ Filas de ranking de CF/Two-Tower = 10 seeds; Router = 5 seeds; resto seed=42.
 - **H1 -- sostenida con negativos sampleados, invertida en full-catalog.**
   Two-Tower supera a CF en NDCG (+0.0207, 10/10 seeds, per-usuario 3/10) y
   en Recall (+0.0424, 10/10, per-usuario **10/10**); contra el catálogo
-  completo gana CF (p=0.034). Están cerca y el protocolo decide.
+  completo gana CF (p=0.034). Están cerca y el protocolo decide. **[SUPERADO 2026-09-16: bajo catalogo completo ya no gana CF, EMPATAN (p=0.495). El protocolo no da vuelta el ganador: hace desaparecer la ventaja.]**
 - **H2 (cold-start) -- confirmada, es el resultado más grande: 137x**
   (0.1788 vs 0.0013), 10/10 seeds, con todo corregido.
 - **H3 -- sostenida solo en su forma débil.** Content-based aporta señal
@@ -2940,7 +2940,7 @@ Filas de ranking de CF/Two-Tower = 10 seeds; Router = 5 seeds; resto seed=42.
 - **H4 -- rechazada** (fuga temporal de reseñas; el modelo final no usa
   críticas).
 - **APORTE PRINCIPAL -- el Router.** NDCG 0.6116 vs 0.5759 (CF) y 0.5967
-  (Two-Tower); gana a ambos en 5/5 seeds y bajo **los dos protocolos** de
+  (Two-Tower); **[SUPERADO 2026-09-16: gana a CF en 5/5 pero al Two-Tower solo en 1/5 bajo protocolo sampleado; bajo catalogo completo si gana a los dos.]** gana a ambos en 5/5 seeds y bajo **los dos protocolos** de
   evaluación, con significancia por usuario. Es la única conclusión de la
   tesis robusta a todo lo que probamos.
 
@@ -3072,3 +3072,1534 @@ limpiarlo todo, mientras que la de las críticas (H4) desapareció. Que las
 conclusiones se hayan movido tanto es en sí un argumento del Cap. 6: en
 sistemas de recomendación, el protocolo de evaluación no es un detalle
 administrativo, decide el resultado.
+
+## 2026-09-13/14 — Re-tuning de TODOS los modelos bajo el protocolo común
+
+**Por qué:** Matt preguntó si validación y test se habían usado con la misma
+lógica para todos los modelos. La respuesta honesta era **mitad y mitad**: la
+evaluación final SÍ era uniforme (los 9 modelos pasan por
+`cargar_datos(comun=True)` y el mismo evaluador, verificable en código), pero
+la **selección de hiperparámetros no**: la mayoría se tuneó sobre
+`train_tune`/`validation` sin filtrar y solo item-kNN sobre los `_comun`.
+Además los barridos eran comandos sueltos sin registro del split, o sea que
+no se podían auditar desde el repo.
+
+Se agregó [experimentos/03_tuning.py](experimentos/03_tuning.py), que
+re-tunea todo sobre `train_tune_comun`/`validation_comun` y guarda cada
+barrido en `resultados/tuning_*.csv`. **Método: verificación coordenada a
+coordenada** -- se varía un hiperparámetro por vez alrededor de la config
+elegida y se compara. No es búsqueda exhaustiva (serían 10-15 h) sino la
+pregunta que corresponde: *con todos los modelos sobre los mismos datos,
+cada elección sigue siendo la mejor de su entorno?*
+
+**Resultado: de 9 modelos, 7 confirmaron su configuración.** Los dos que
+cambiaron:
+
+**1. Popularidad estaba subtuneada, y bastante.** Su `m=20` era un default
+puesto el primer día que nunca recibió un barrido, mientras todos los demás
+modelos sí lo recibieron:
+
+| m | NDCG@10 (validación) |
+|---|---|
+| 5 | 0.2752 |
+| **20 (el original)** | **0.3806** |
+| 100 | 0.4263 |
+| 500 | 0.4371 |
+| **2000 (adoptado)** | **0.4392** |
+| 5000 | 0.4393 |
+| 10000 | 0.4392 |
+
+**+0.059 de NDCG, +15% relativo.** Se adopta `m=2000`: la curva llega a un
+plateau entre 2000 y 10000 (las diferencias ahí son de 0.0001, ruido) y ante
+un plateau se toma el menor por parsimonia. Interpretación: con `m` alto el
+promedio bayesiano deja de premiar "mejor promedio con poco respaldo" y pasa
+a premiar "muy valorado **y** con mucho volumen", que es un recomendador
+bastante mejor.
+
+**Esto importa para la defensa:** es exactamente la crítica de Dacrema et al.
+(2019) -- que los modelos neuronales ganan contra baselines subtuneadas --
+aplicada a esta propia tesis. Corregirlo **va en contra del resultado que
+queríamos**, y por eso había que hacerlo. Popularidad sube de ~0.39 a ~0.45
+en test; no cambia el orden de los modelos, pero el número honesto es ese.
+
+**2. CF: `svd_factors` 50 → 20** (RMSE 1.8116 → 1.8089). Marginal.
+De paso se corrigió un error de método propio: se estaban tuneando los
+parámetros del SVD contra NDCG, cuando el ranking de CF lo hace ALS y el SVD
+solo interviene en `predict_rating`. Se detectó porque `svd_reg_all` daba
+NDCG **idéntico** en los tres valores. Ahora cada backend se tunea contra su
+métrica (`cf_classic` por NDCG, `cf_classic_rmse` por RMSE).
+
+**3. Two-Tower: `epochs` 5 → 10.** El barrido dio +0.0055, y como el modelo
+tiene ~0.003 de ruido entre corridas se verificó con 3 seeds: gana **3/3**
+(0.4084 → 0.4139). Se adopta. `cs_drop=0.5` (+0.0017) y `n_negativos=16`
+(+0.0016) también "mejoraban" pero **por debajo del ruido**: no se adoptan.
+
+**El barrido del Two-Tower confirma todas las decisiones de diseño**, que es
+el resultado más útil de esta ronda para el Cap. 6 -- cada parámetro se
+degrada al moverlo:
+
+| Variante | Δ NDCG |
+|---|---|
+| `use_autor=False` | **−0.0169** (el autor es lo que más aporta) |
+| `content_source=ambos` | **−0.0135** (confirma que `resumen` gana sin la fuga) |
+| `emb_dim=64` | −0.0081 |
+| `n_negativos=4` | −0.0053 |
+| `use_genero=False` | −0.0035 |
+| `cs_drop=0.0` | −0.0033 (el cold-start dropout aporta) |
+
+**Se sostienen sin cambios:** CF (ranking), Content-based (`resumen` le gana
+a `ambos` por 0.0069 y a `criticas_con_fallback` por 0.0226), item-kNN (las
+mejoras encontradas son de +0.001, ruido), Neural CF en sus dos objetivos,
+Two-Tower regresión y el router (`umbral=10` sigue siendo el mejor, con la
+curva plana entre 0 y 20).
+
+---
+
+## TABLA MAESTRA v6 — ESTADO DEFINITIVO (2026-09-14)
+
+Regenerada de punta a punta con las tres configs re-tuneadas
+(`popularity.m=2000`, `cf_classic_rmse.svd_factors=20`, `two_tower.epochs=10`),
+vía `experimentos/01_tabla_maestra.py` (5 seeds) y `experimentos/02_h1_multiseed.py`
+(10 seeds). Todos los modelos sobre el PROTOCOLO COMÚN y construidos desde
+`src/config_final.py`, así que no queda ningún número en el repo que venga de
+una config escrita a mano.
+
+| Modelo | RMSE | NDCG@10 | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|---|
+| Popularidad | 2.2363 | 0.4581 | 0.3298 | 0.0000 | 0.2310 |
+| Content-based (resumen) | 2.2388 | 0.1391 | 0.1036 | 0.0666 | 0.0677 |
+| Item-kNN | 2.2870 | 0.5533 | 0.4316 | 0.0017 | 0.2896 |
+| CF clásico | **2.1950** | 0.5756 | 0.4496 | 0.0017 | **0.3005** |
+| Neural CF (regresión) | 2.2407 | 0.4100 | 0.3001 | 0.0017 | 0.2103 |
+| Neural CF (ranking) | (6.5364)† | 0.5203 | 0.4147 | 0.0017 | 0.2760 |
+| Two-Tower (regresión) | 2.2395 | 0.2736 | 0.1959 | 0.0499 | 0.1319 |
+| Two-Tower (ranking) | (5.1631)† | 0.6055 | **0.4997** | **0.1939** | 0.2590 |
+| **ROUTER** | 2.1950 | **0.6125** | 0.4994 | 0.1424 | 0.2762 |
+
+**† El RMSE de los modelos entrenados para rankear NO es comparable con el
+resto de la columna, y por eso va entre paréntesis en vez de en blanco.** La
+loss pairwise (BPR) es invariante a transformaciones monótonas del score: solo
+penaliza que el positivo quede por encima del negativo, nunca dónde caen en la
+recta real. La escala de salida queda por lo tanto **indeterminada**, y el 5.16
+del Two-Tower no dice "predice el rating 2.5 veces peor que CF" sino "la salida
+no vive en la escala 1-10". Se reporta el número igual —ocultarlo deja una celda
+vacía que el lector no puede auditar— pero leerlo como calidad de predicción
+sería un error de interpretación. Ver el caveat en el propio código
+(`two_tower.py`, `predict_rating`). El RMSE del router es el de CF, que es quien
+atiende `predict_rating` en la arquitectura conmutada.
+
+**Las filas de regresión sí llevan sus métricas de ranking, y son legítimas:**
+`rank_topk` ordena los candidatos por rating predicho, que es una estrategia de
+recomendación real y desplegable (de hecho es la estrategia ingenua clásica).
+**Ojo con cómo se interpreta esta comparación** (corregido 2026-09-14): NO es un
+experimento controlado. La variante de regresión del Two-Tower corre **sin
+`use_autor` ni `use_editorial`** (nunca se le agregaron: los categóricos se
+incorporaron para cold-start en ranking) y con `l2=0.001` en vez de 0.0. O sea
+que entre las dos filas cambia el objetivo **y** la arquitectura. Los
+categóricos valen ~+0.019 en validación, o sea ~6% de la diferencia observada,
+así que la conclusión de fondo aguanta con holgura — pero la diferencia no es
+atribuible al objetivo en su totalidad, y hay que enunciarlo así o correr la
+variante de regresión con los mismos categóricos para tener la atribución
+limpia (pendiente).
+
+| Arquitectura | NDCG@10 regresión | NDCG@10 ranking | Δ |
+|---|---|---|---|
+| Neural CF | 0.4100 | 0.5203 | **+0.1103** |
+| Two-Tower | 0.2736 | 0.6055 | **+0.3319** |
+
+Es decir: **entrenar la misma red con una loss de ranking en vez de MSE vale más
+que cualquier decisión de arquitectura tomada en toda la tesis** (para
+dimensionar: el aporte del `autor`, la feature más valiosa del Two-Tower, es
++0.017). Y el efecto es mucho mayor en el Two-Tower que en Neural CF, lo cual
+tiene sentido: el Two-Tower tiene más capacidad de representación, y bajo MSE la
+gasta en calibrar la magnitud del rating en vez de en ordenar. Corolario
+práctico para el Cap. 6: **un modelo de contenido rico entrenado con MSE
+desperdicia justamente aquello que lo hacía prometedor** — el Two-Tower de
+regresión (0.2736) queda por debajo hasta de Popularidad (0.4581).
+
+**Qué se movió respecto de la v5.** Solo las filas re-tuneadas; **el orden de
+los modelos no cambia en ninguna métrica**:
+
+| | v5 | v6 | Δ |
+|---|---|---|---|
+| Popularidad NDCG | 0.3935 | **0.4581** | +0.0646 |
+| CF RMSE | 2.2022 | **2.1950** | −0.0072 |
+| Two-Tower NDCG | 0.5967 | **0.6055** | +0.0088 |
+| ROUTER NDCG | 0.6116 | **0.6125** | +0.0009 |
+
+### H1 se FORTALECE: la significancia por usuario pasa de 3/10 a 8/10 seeds
+
+Multi-seed de 10 seeds, CF vs Two-Tower, Wilcoxon **pareado por usuario**:
+
+| | v5 (epochs=5) | v6 (epochs=10) |
+|---|---|---|
+| NDCG@10 CF | 0.5759 ± 0.0024 | 0.5759 ± 0.0024 |
+| NDCG@10 Two-Tower | 0.5967 ± 0.0043 | **0.6058 ± 0.0050** |
+| Δ NDCG | +0.0207 | **+0.0299** |
+| seeds con TT > CF | 10/10 | 10/10 |
+| **Wilcoxon por usuario p<0.05** | **3/10** | **8/10** |
+| Recall@10 CF / TT | 0.4489 / 0.4921 | 0.4489 / **0.4987** |
+| Recall: Wilcoxon por usuario | 10/10 | 10/10 |
+| hit cold CF / TT | 0.0016 / 0.1790 | 0.0016 / **0.1930** (119x) |
+| hit warm CF / TT | 0.3000 / 0.2600 | 0.3000 / 0.2588 |
+
+Los dos seeds que no alcanzan significancia son el 42 (p=0.199) y el 5
+(p=0.070) — ambos con el TT igual por delante en la media, simplemente con
+menos margen. Entre medias de seed el resultado es contundente
+(wilcoxon p=0.002 — el mínimo posible con n=10 —, t-test p=4.5e-8), pero ese
+test solo mide consistencia frente a la aleatoriedad del entrenamiento; **el
+que habla de la diferencia por usuario es el pareado, y ahora sí se sostiene
+en la mayoría de los seeds**.
+
+**Cómo redactar H1 ahora.** Hasta la v5 había que escribir "ventaja pequeña y
+consistente pero no significativa por usuario". Con la v6 se puede afirmar
+directamente: *bajo el protocolo de 100 negativos sampleados, el Two-Tower
+supera a CF en NDCG@10 (+0.0299) y Recall@10 (+0.0497), en 10/10 seeds, con
+significancia por usuario en 8/10 y 10/10 seeds respectivamente*. **Sigue
+valiendo la salvedad del protocolo**: con full-catalog la comparación se
+invierte a favor de CF, y lo único robusto a los dos protocolos es que el
+router gana. Eso no lo cambia esta corrida.
+
+### Lección metodológica: no era falta de muestra, era un modelo subentrenado
+
+Veníamos discutiendo si la baja significancia por usuario de la v5 se debía a
+falta de potencia estadística (pocos usuarios en test) y si convenía ampliar
+el conjunto de test para detectarla. La respuesta es que no: **con el mismo
+conjunto de test, exactamente los mismos usuarios y el mismo evaluador, subir
+`epochs` de 5 a 10 movió la significancia de 3/10 a 8/10 seeds.** El efecto
+era chico porque el modelo estaba subentrenado, no porque la muestra fuera
+insuficiente. Ampliar test habría sido tratar un problema de entrenamiento
+como si fuera uno de medición — y además habría contaminado el holdout.
+
+Es el reverso exacto del hallazgo sobre Popularidad de esta misma ronda: ahí
+una **baseline** subtuneada inflaba la ventaja del modelo propuesto; acá el
+**modelo propuesto** subtuneado la deprimía. Las dos correcciones se hicieron
+en el mismo barrido y ninguna se eligió por conveniencia: una resta y la otra
+suma. Vale mencionarlo en el Cap. 6 como argumento de que el protocolo de
+tuning fue simétrico.
+
+
+---
+
+## El RMSE de los modelos de ranking es escala, no calidad (2026-09-14)
+
+`experimentos/04_calibracion.py`. La tabla maestra reporta RMSE 5.18 para el
+Two-Tower de ranking y 6.50 para Neural CF, contra 2.1950 de CF clásico. Leído
+ingenuamente eso diría "el Two-Tower predice el rating 2,4 veces peor". Este
+experimento muestra que es una lectura equivocada, **midiéndolo** en vez de
+argumentándolo desde la teoría de la loss.
+
+**Método.** Se ajusta un mapa monótono score → rating **usando solo train** y se
+recalcula todo el pipeline de evaluación. Como la transformación es monótona no
+puede cambiar el orden de ningún ranking; se verifica igual empíricamente,
+corriendo el evaluador completo, en vez de darlo por sentado.
+
+| Modelo | Calibración | RMSE | MAE | NDCG@10 | Recall@10 | Ranking |
+|---|---|---|---|---|---|---|
+| Two-Tower | ninguna | 5.1825 | 4.4221 | 0.5987 | 0.4917 | — |
+| Two-Tower | **afín** | **2.3109** | 1.6733 | 0.5987 | 0.4917 | **idéntico** |
+| Two-Tower | isotónica | 2.3282 | 1.6974 | 0.5987 | 0.4917 | **idéntico** |
+| Neural CF | ninguna | 6.5031 | 5.5448 | 0.5194 | 0.4147 | — |
+| Neural CF | **afín** | **2.3084** | 1.6510 | 0.5194 | 0.4147 | **idéntico** |
+| Neural CF | isotónica | 2.3090 | 1.6445 | 0.5194 | 0.4147 | **idéntico** |
+
+El mapa ajustado es `rating ≈ 0.1379 · score + 6.5990` para el Two-Tower
+(pendiente positiva, o sea preservación exacta del orden) y
+`rating ≈ 0.1220 · score + 7.1277` para Neural CF. Los scores crudos viven en
+[−1.87, 13.33] y [−6.02, 6.47] respectivamente: ninguno de los dos está cerca
+de la escala 1-10, que es justamente el punto.
+
+**Conclusión 1 — el 96% de la brecha era escala.** La distancia del Two-Tower a
+CF pasa de 2.9875 a **0.1159**: el 96,1% del "problema de RMSE" era la unidad de
+medida (97,4% en Neural CF). El número original no medía capacidad de predecir
+el rating, medía que nadie le había pedido al modelo que la salida viviera en
+[1,10] — y BPR nunca se lo pide, porque solo penaliza el orden relativo del
+positivo contra el negativo.
+
+**Conclusión 2 — pero el 4% restante es real, y hay que decirlo.** Calibrado, el
+Two-Tower queda en 2.3109, todavía **peor que CF (2.1950) y peor que
+Popularidad (2.2363)**. O sea: la crítica "el Two-Tower de ranking no es un buen
+predictor de rating" sobrevive a la corrección, solo que con la magnitud
+correcta (0.12 de RMSE, no 3.0). Ordenar bien no implica estimar bien la
+magnitud, y este experimento separa las dos cosas en vez de confundirlas.
+
+**Conclusión 3 — la relación score↔rating es esencialmente lineal.** La
+calibración isotónica, que es estrictamente más flexible y por lo tanto ajusta
+train mejor, da **peor** RMSE en test que la afín (2.3282 vs 2.3109 en el
+Two-Tower). Su libertad extra se gasta en varianza, no en señal: no hay
+estructura no lineal que recuperar entre el score y el rating.
+
+**Cómo reportarlo en el Cap. 6.** La celda de RMSE de los modelos de ranking va
+con el número entre paréntesis y la nota al pie, nunca en blanco: ocultarlo deja
+algo que el jurado no puede auditar. Este experimento es el respaldo de esa nota
+y, de paso, un argumento metodológico propio — *comparar modelos entrenados con
+objetivos distintos en una métrica que uno de ellos nunca optimizó exige
+verificar primero que la métrica esté en la misma unidad para los dos.*
+
+**Chequeo de reproducibilidad de regalo:** esta corrida da NDCG 0.598671 para el
+Two-Tower con seed 42, idéntico hasta el 6º decimal al que registró el multi-seed
+para ese mismo seed (0.5986710...). No contradice el no-determinismo documentado
+(~0.003 entre fits), pero es una confirmación de que el pipeline es estable
+cuando lo es.
+
+---
+
+## Artefacto desactualizado: el índice del caché de críticas quedó pre-seudonimización (2026-09-14)
+
+Encontrado al construir las representaciones nuevas de críticas.
+`embeddings_criticas_por_critica_index.parquet` se generó el 2026-09-09 01:21;
+la seudonimización corrió el 2026-09-10. El índice guarda los `id_lector`
+**viejos** (nombres de usuario tipo `monalisa-1`) mientras el resto del pipeline
+ya usa `L<n>`. Intersección con `train.parquet`: **0 lectores**.
+
+**Qué NO afecta.** Ningún número reportado. Los agregados
+`embeddings_criticas.npy` / `_tune.npy` se construyeron el 2026-09-09, cuando
+ambos lados estaban en el espacio de ids viejo, así que el filtro anti-fuga por
+par (lector, libro) se aplicó correctamente; y quedan indexados por `id_libro`,
+que la seudonimización no modificó. Siguen siendo válidos.
+
+**Qué SÍ era.** Una mina: `build_criticas_embeddings_cache()` corrido hoy
+habría filtrado 0 críticas y escrito embeddings vacíos **sin error**, y el
+Two-Tower con `content_source=ambos` habría entrenado con media matriz de ceros
+sin que nada avisara. Es el mismo patrón que el caché de `resumen` desactualizado
+del 2026-09-09: artefactos derivados que envejecen respecto de sus fuentes.
+
+**Fix.** `_indice_por_critica()` re-deriva `id_lector`/`id_libro` desde
+`criticas.parquet` por `id_critica` (estable, matchea 100%), así que no hace
+falta reencodear nada. Y `_verificar_pares()` ahora **falla ruidosamente** si el
+filtro por par retiene menos del 50% de las críticas, en los tres constructores.
+Lección general, ya repetida dos veces en este proyecto: un artefacto derivado
+debe validar que sus claves siguen alineadas con las de sus fuentes, porque el
+modo de falla natural es silencioso y a la baja.
+
+
+---
+
+## Features nuevas: `editorial` entra, las críticas quedan rechazadas por tercera vez (2026-09-14)
+
+`experimentos/05_features_nuevas.py`, 3 seeds, train_tune_comun → validation_comun,
+`criticas_variant="tune"`. Salen de dos preguntas: por qué el Two-Tower usa
+`autor` como único categórico, y por qué no usa las reseñas.
+
+| Config | NDCG@10 | Δ vs base | seeds | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|---|---|
+| base (autor, resumen) | 0.4149 | — | — | 0.3402 | 0.1650 | 0.2058 |
+| **autor + editorial** | **0.4188** | **+0.0040** | **3/3** | **0.3474** | **0.1695** | 0.2057 |
+| solo editorial | 0.4101 | −0.0048 | 0/3 | 0.3381 | 0.1292 | 0.2136 |
+| sin categóricos | 0.3998 | −0.0150 | 0/3 | 0.3306 | 0.1060 | 0.2166 |
+| resumen + crít. polaridad | 0.4052 | −0.0096 | 0/3 | 0.3314 | 0.0708 | 0.2287 |
+| críticas por polaridad | 0.3932 | −0.0217 | 0/3 | 0.3122 | **0.0114** | **0.2404** |
+| perfil lector = críticas | 0.3855 | −0.0294 | 0/3 | 0.3164 | 0.1402 | 0.1986 |
+
+### `editorial` aporta, pero poco, y se sabe por qué
+
+Gana 3/3 seeds en NDCG (+0.0049/+0.0051/+0.0019) y 3/3 en Recall
+(+0.0042/+0.0060/+0.0114). Es el mismo estándar con el que se adoptó
+`epochs=10` (+0.0055, 3/3).
+
+El mecanismo se lee en la columna de cold-start: sin categóricos 0.1060 →
+solo editorial 0.1292 → solo autor 0.1650 → ambos 0.1695. **`editorial` sola
+aporta señal real** (+0.023 de hit_cold sobre no tener categóricos) pero menos
+que `autor`, y **sumada encima de `autor` aporta poco**.
+
+Eso confirma la predicción que se había hecho ANTES de correrlo a partir de
+`NMI(autor, editorial) = 0.652`: un autor publica casi siempre con la misma
+editorial, así que donde ambos se conocen la segunda es información repetida.
+Su valor está concentrado en el segmento donde `autor` no llega — cubre el
+96,4% de las filas frías contra el 65,7% del autor —, y ese segmento es chico
+en agregado. La magnitud del efecto es coherente con el diagnóstico previo, no
+una sorpresa.
+
+### Las críticas: rechazadas en las tres formas, y ahora con el mecanismo medido
+
+Se probaron dos representaciones nunca ensayadas, además del promedio simple
+ya descartado:
+
+**(a) Dos centroides por polaridad** (positivas/negativas separadas, corte en
+la media de ratings 7.41, 53.393 vs 42.521 críticas). **−0.0217, 0/3.**
+
+**(b) Perfil de lector a partir de lo que el lector escribió** (86,6% de los
+usuarios de validación tienen críticas propias usables, mediana 8).
+**−0.0294, 0/3 — el peor de toda la tanda.**
+
+Pero el dato importante no es el signo, es **el trade-off que queda medido**:
+la variante por polaridad da el **mejor hit_warm de toda la tanda (0.2404 vs
+0.2058 de la base, +17%)** y al mismo tiempo **derrumba el cold-start a 0.0114
+(vs 0.1650, 14x peor)**.
+
+Esto convierte el rechazo de H4 en algo más preciso que "las reseñas no
+sirven". El texto de reseñas **sí contiene señal de preferencia, y bastante**:
+cuando el ítem tiene historia, mejora el ranking por encima del resumen
+editorial. El problema es de disponibilidad, no de calidad: un libro sin
+interacciones en entrenamiento no puede tener reseñas de pares en
+entrenamiento, así que la señal vale cero exactamente en el segmento que el
+Two-Tower tiene que cubrir. **Medido: de los 2.516 libros fríos del test, CERO
+tienen una crítica usable.** Y el separar por polaridad, que sí recupera señal
+(de ahí el salto en warm), no puede crear disponibilidad donde no hay.
+
+### Lado usuario: segunda confirmación independiente
+
+El perfil de lector construido con su propio texto es el peor resultado de la
+tanda. Con esto hay **dos tests independientes** de features del lado lector —
+contenido agregado de los ítems que puntuó, y texto que él mismo escribió —
+ambos negativos. La decisión de diseño original (torre de usuario sin
+features, solo ID) queda confirmada dos veces por vías distintas.
+
+**Costo computacional, para el registro:** `ambos_polaridad` (content_dim=2323)
+tarda ~2.000 s por fit contra ~400 s de la config base. Cinco veces más caro
+para un resultado peor.
+
+---
+
+## El Two-Tower interno del router estaba desincronizado (2026-09-14)
+
+`router.py` construía sus submodelos con los parámetros escritos a mano,
+incluido **`epochs=5`**. Cuando la config final del Two-Tower pasó a
+`epochs=10` en el re-tuning, la fila del router de la tabla maestra quedó
+corriendo con un Two-Tower adentro peor entrenado que el de su propia fila de
+la misma tabla — o sea, las dos filas no eran comparables entre sí.
+
+Es el mismo patrón que ya había aparecido en `02_h1_multiseed.py`: parámetros
+duplicados a mano en vez de leerse de `config_final`, que es exactamente el
+modo de desincronización que ese módulo existe para evitar. Corregido:
+`fit()` ahora llama a `crear_modelo("cf_classic")` y `crear_modelo("two_tower")`
+(import diferido para no crear un ciclo) y acepta `**tt_overrides` para
+ablations sobre el Two-Tower interno.
+
+**Consecuencia:** la fila ROUTER de la tabla maestra (NDCG 0.6125) está medida
+con un Two-Tower subentrenado adentro y hay que regenerarla. Se espera que
+mejore.
+
+
+---
+
+## El Two-Tower NO estaba subtuneado: los 8 parámetros nunca barridos se sostienen (2026-09-14)
+
+`experimentos/06_hiperparametros_nunca_tuneados.py`, 1 seed por punto sobre
+validación, con el ruido de referencia de ~0.003 entre fits.
+
+Al re-tunear bajo protocolo común apareció que Popularidad corría con `m=20`,
+un default nunca barrido — una baseline subtuneada, que es la crítica de
+Dacrema et al. (2019). Auditar el modelo propuesto con el mismo criterio
+mostró que ocho parámetros suyos estaban en la misma situación: `l2`,
+`learning_rate`, `batch_size`, `lr_schedule`, `num_hard_negatives`, `cat_drop`,
+`cat_dim` y `use_id` nunca habían entrado a ninguna grilla.
+
+| Variante | Δ NDCG | veredicto |
+|---|---|---|
+| `cat_dim=64` | +0.0024 | dentro del ruido |
+| `num_hard_negatives=4` | +0.0023 | dentro del ruido |
+| `learning_rate=0.003` | +0.0003 | dentro del ruido |
+| `l2=1e-4` | +0.0003 | dentro del ruido |
+| `l2=1e-5` | −0.0002 | dentro del ruido |
+| `batch_size=4096` | −0.0006 | dentro del ruido |
+| `cat_drop=0.1` | −0.0010 | dentro del ruido |
+| `learning_rate=3e-4` | −0.0012 | dentro del ruido |
+| `batch_size=2048` | −0.0014 | dentro del ruido |
+| `learning_rate=0.01` | −0.0015 | dentro del ruido |
+| `cat_drop=0.3` | −0.0019 | dentro del ruido |
+| `cat_dim=16` | −0.0023 | dentro del ruido |
+| `l2=1e-3` | −0.0024 | dentro del ruido |
+| `cat_drop=0.5` | −0.0038 | peor |
+| `batch_size=16384` | −0.0051 | peor |
+| `lr_schedule=True` | −0.0087 | peor |
+
+**Ninguna variante supera el ruido. No se adopta ninguna.**
+
+**Por qué este resultado negativo es el más útil de la ronda.** Cierra la
+simetría del protocolo de tuning con evidencia de los dos lados: la misma
+auditoría encontró una baseline subtuneada (Popularidad, +0.065 de NDCG, **en
+contra** del resultado propio) y un modelo propuesto que **no** lo estaba. La
+afirmación "las baselines y el modelo propuesto recibieron el mismo trato" deja
+de ser una declaración de buena fe y pasa a ser un resultado medido.
+
+**`cat_drop` rechazado, con mecanismo.** Era la hipótesis mejor motivada de la
+tanda: como `autor` mejora +68% los ítems fríos de autor conocido pero empeora
+−0.047 los de autor no visto, apagar el categórico durante el entrenamiento
+debería forzar una vía de respaldo por contenido. No ocurre — y el cold-start
+**cae monótonamente** con la intensidad del dropout: 0.1650 (sin) → 0.1590
+(0.1) → 0.1501 (0.3) → 0.1416 (0.5). El dropout no construye respaldo, quita
+señal. El costo del `autor` en el segmento de autor desconocido queda como una
+propiedad a reportar, no como algo que este mecanismo pueda corregir.
+
+`lr_schedule` (warmup + cosine) se había descartado el 2026-09-08 en
+condiciones ya superadas; re-medido con la config actual vuelve a dar negativo,
+ahora con el margen más grande de la tabla (−0.0087).
+
+---
+
+## Los resultados negativos viejos se re-confirman con la config actual (2026-09-14)
+
+`experimentos/07_revalidacion_negativos.py`, 3 seeds sobre validación. Los
+descartes anteriores se habían medido con fuga de críticas, sin `autor`, sin
+protocolo común o con `epochs=5`, así que no eran veredictos sobre la
+configuración actual.
+
+| Config | NDCG@10 | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|
+| híbrida (config final) | **0.4190** | **0.3483** | **0.1689** | 0.2063 |
+| solo-ID (sin contenido) | 0.3652 | 0.2881 | 0.0114 | **0.2242** |
+| solo-contenido (sin ID) | 0.3104 | 0.2463 | 0.1160 | 0.1672 |
+| torre de usuario = items | 0.3922 | 0.3268 | 0.1479 | 0.2010 |
+
+**La descomposición de la torre de item, leída por columna, es el trade-off
+central de la tesis medido DENTRO de un solo modelo:**
+
+- **Solo-ID tiene el mejor `hit_warm` de los cuatro (0.2242), por encima de la
+  híbrida**, y `hit_cold` prácticamente nulo (0.0114) — el mismo piso que
+  CF/Neural CF. Sin contenido, el Two-Tower *es* un modelo colaborativo, con
+  sus virtudes y su límite.
+- **Solo-contenido invierte el perfil**: recupera cold-start (0.1160) y pierde
+  warm (0.1672, el peor).
+- **La híbrida cede warm (0.2242 → 0.2063) para ganar cold (0.0114 → 0.1689)**
+  y termina con el mejor NDCG agregado.
+
+Y un detalle que no es un promedio: **el `hit_cold` de la híbrida (0.1689)
+supera al de solo-contenido (0.1160)**, que es la variante que supuestamente
+aporta esa capacidad. La combinación le gana a la parte — el embedding de ID,
+aun apagado por `cs_drop` en entrenamiento, deja al modelo explotar mejor el
+contenido en ítems fríos. Es evidencia de complementariedad real, no de
+superposición de dos señales.
+
+**Los tres descartes aguantan.** Pero uno cambia de magnitud y conviene
+actualizar cómo se enuncia: **el aporte del ID es mucho mayor de lo que
+indicaba la medición vieja.** Con fuga, híbrida vs solo-contenido daba
+0.4020 vs 0.3994 (empate), lo que había llevado a escribir "el contenido carga
+casi todo". Sin fuga y con la config actual es **0.4190 vs 0.3104**. La
+conclusión correcta es que ID y contenido son complementarios de verdad, y la
+versión anterior era un artefacto.
+
+La torre de usuario con contenido de ítems sigue negativa (−0.0268). Sumado al
+perfil de lector construido con su propio texto de críticas (−0.0294, ver
+entrada anterior), hay **dos tests independientes por vías distintas** contra
+las features del lado lector. La decisión de diseño original —torre de usuario
+solo con ID— queda confirmada dos veces.
+
+**Híbrido lineal CF + content-based, ahora con `content_based` corregido:**
+
+| alpha | 0.0 | 0.3 | 0.5 | 0.7 | 0.9 | 1.0 |
+|---|---|---|---|---|---|---|
+| NDCG@10 | 0.1216 | 0.2448 | 0.3455 | 0.3848 | 0.4008 | **0.4019** |
+| hit cold | 0.0694 | 0.0103 | 0.0103 | 0.0103 | 0.0103 | 0.0103 |
+
+Sigue siendo monótono hacia CF puro: no hay punto intermedio que gane, y el
+cold-start se desploma apenas `alpha>0`. Es el contraste que le da valor al
+router — **combinar por promedio de scores no funciona; conmutar por segmento
+sí**. Los dos experimentos usan los mismos dos tipos de señal y difieren solo
+en la regla de combinación.
+
+
+---
+
+## Cuánto de la brecha regresión-vs-ranking es el objetivo: 87,8% (2026-09-14)
+
+`experimentos/08_objetivo_controlado.py`, 3 seeds sobre validación.
+
+La tabla maestra invita a leer la diferencia entre las filas de regresión y de
+ranking como "misma arquitectura, solo cambia el objetivo". No lo era: la
+variante de regresión nunca había recibido los categóricos (`autor`,
+`editorial` se incorporaron pensando en cold-start de ranking) y corre con
+`l2=0.001`. Entre las dos filas cambiaba el objetivo **y** la arquitectura.
+Este experimento separa las dos contribuciones.
+
+| Config | NDCG@10 | RMSE | Recall@10 | hit cold |
+|---|---|---|---|---|
+| regresión (config actual, sin categóricos) | 0.2015 | 1.8339 | 0.1505 | 0.0461 |
+| regresión + categóricos (l2=0.001) | 0.2265 | 1.8323 | 0.1631 | 0.1096 |
+| regresión + categóricos (l2=0.0, **control**) | 0.2281 | 1.8312 | 0.1624 | 0.1095 |
+| ranking + categóricos (config final) | **0.4204** | 4.8282 | 0.3483 | 0.1689 |
+
+```
+Brecha TOTAL (arquitecturas distintas):           +0.2189
+Brecha CONTROLADA (misma arq., solo el objetivo): +0.1923
+Atribuible a la arquitectura:                     +0.0266
+=> el objetivo explica el 87,8% de la brecha
+```
+
+**Cómo enunciarlo en el Cap. 6.** Con el desglose medido, la afirmación fuerte
+queda disponible sin salvedades: *entrenar la misma red con una pérdida de
+ranking en lugar de MSE explica el 87,8% de la diferencia de NDCG entre las dos
+variantes; el 12,2% restante corresponde a los atributos categóricos del ítem.*
+Las dos versiones de la comparación van al capítulo porque responden preguntas
+distintas: la controlada permite atribuir el efecto al objetivo, y la de "cada
+uno en su mejor configuración" es la que corresponde para decidir qué desplegar.
+
+**Cambio de configuración que sale de acá.** Los categóricos le hacen a la
+variante de regresión un bien desproporcionado respecto de su costo: NDCG
+0.2015 → 0.2265 (3/3 seeds), **hit_cold 0.0461 → 0.1096 (2,4x)** y RMSE
+prácticamente idéntico (1.8339 → 1.8312), que es la métrica que esa variante
+optimiza. Mejora mucho el ranking sin pagar nada en su objetivo propio: se
+adoptan. `l2` se deja en 0.001 — con categóricos, `l2=0.0` da +0.0016 de NDCG
+y −0.0011 de RMSE, ruido y además mezclado por seed (seed 42 favorece 0.001,
+seeds 1 y 2 favorecen 0.0).
+
+Consecuencia: la fila "Two-Tower (regresión)" de la tabla maestra hay que
+regenerarla, igual que la del router.
+
+
+---
+
+# TABLA MAESTRA v7 — ESTADO DEFINITIVO (2026-09-14)
+
+Regenerada de punta a punta después de adoptar `editorial` en el Two-Tower de
+ranking, los categóricos en el de regresión, y de corregir el drift del router
+(su Two-Tower interno corría con `epochs=5`). Todo desde `src/config_final.py`.
+
+| Modelo | RMSE | NDCG@10 | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|---|
+| Popularidad | 2.2363 | 0.4581 | 0.3298 | 0.0000 | 0.2310 |
+| Content-based (resumen) | 2.2388 | 0.1391 | 0.1036 | 0.0666 | 0.0677 |
+| Item-kNN | 2.2870 | 0.5533 | 0.4316 | 0.0017 | 0.2896 |
+| CF clásico | **2.1950** | 0.5756 | 0.4496 | 0.0017 | **0.3005** |
+| Neural CF (regresión) | 2.2407 | 0.4100 | 0.3001 | 0.0017 | 0.2103 |
+| Neural CF (ranking) | (6.5364)† | 0.5203 | 0.4147 | 0.0017 | 0.2760 |
+| Two-Tower (regresión) | 2.2333 | 0.2903 | 0.2143 | 0.1131 | 0.1183 |
+| Two-Tower (ranking) | (5.1592)† | 0.6080 | 0.4984 | **0.1995** | 0.2596 |
+| **ROUTER** | 2.1950 | **0.6177** | **0.5024** | 0.1549 | 0.2743 |
+
+† RMSE no comparable: los modelos de ranking producen un score sin calibrar.
+Demostrado en `04_calibracion.py` — una recalibración afín lo baja a 2.31 sin
+mover una sola posición del ranking.
+
+**Qué se movió respecto de la v6, y por qué:**
+
+| Fila | v6 | v7 | causa |
+|---|---|---|---|
+| Two-Tower (rank) NDCG | 0.6055 | **0.6080** | `editorial` |
+| Two-Tower (rank) hit cold | 0.1939 | **0.1995** | `editorial` |
+| Two-Tower (reg) hit cold | 0.0499 | **0.1131** | categóricos (**2,3x**) |
+| Two-Tower (reg) RMSE | 2.2395 | **2.2333** | categóricos |
+| ROUTER NDCG | 0.6125 | **0.6177** | fin del drift de `epochs` |
+| ROUTER Recall | 0.4994 | **0.5024** | fin del drift de `epochs` |
+
+Las cinco filas restantes no cambiaron. **El orden de los modelos sigue siendo
+el mismo en todas las métricas.**
+
+## H1: la significancia por usuario llega a 9/10 seeds
+
+Multi-seed de 10 seeds, CF vs Two-Tower, Wilcoxon **pareado por usuario**:
+
+| | v5 | v6 | **v7** |
+|---|---|---|---|
+| NDCG@10 CF | 0.5759 | 0.5759 | 0.5759 ± 0.0024 |
+| NDCG@10 Two-Tower | 0.5967 | 0.6058 | **0.6090 ± 0.0049** |
+| Δ NDCG | +0.0207 | +0.0299 | **+0.0331** |
+| seeds con TT > CF | 10/10 | 10/10 | 10/10 |
+| **Wilcoxon por usuario p<0.05** | **3/10** | **8/10** | **9/10** |
+| Recall@10 CF / TT | 0.4489 / 0.4921 | 0.4489 / 0.4987 | 0.4489 / **0.5025** |
+| Recall por usuario | 10/10 | 10/10 | 10/10 |
+| hit cold | 137x | 119x | **123x** |
+
+El único seed que no alcanza significancia es el 42 (p=0.097), con el
+Two-Tower igualmente por delante en la media. Entre medias de seed: wilcoxon
+p=0.00195 (el mínimo posible con n=10), t-test p=6,2e-09.
+
+**La trayectoria 3/10 → 8/10 → 9/10 importa tanto como el número final**, y
+conviene poder sostenerla: los tres saltos vienen de decisiones tomadas
+íntegramente en validación (`epochs=10`, `editorial`, y sincronizar el router
+con la config final). En ningún momento se usó `test` para elegir nada — test
+se re-evalúa cuando cambia la configuración, pero nunca la determina. Esa
+distinción es la que hay que poder defender, y el hecho de que `experimentos/`
+reproduzca cada decisión desde `config_final.py` es lo que la respalda.
+
+**Enunciado citable de H1.** *Bajo el protocolo de 100 negativos sampleados, el
+Two-Tower supera a CF clásico en NDCG@10 (+0.0331) y Recall@10 (+0.0536) en
+10/10 seeds, con significancia por usuario en 9/10 y 10/10 seeds
+respectivamente, y multiplica por 123 el hit rate en ítems cold-start.* Sigue
+en pie la salvedad del protocolo: bajo catálogo completo la comparación de
+NDCG se invierte a favor de CF, y lo único robusto a ambos protocolos es la
+ventaja del router.
+
+
+---
+
+# Métricas completas: los 9 modelos, dos protocolos (2026-09-15)
+
+`experimentos/09_metricas_completas.py`. Hasta ahora la tabla maestra reportaba
+5 métricas y las beyond-accuracy vivían en un script suelto que nunca quedó
+guardado (los números estaban en este archivo, el código no). Ahora todas están
+implementadas en `src/evaluation/metrics.py`, con 6 tests de casos con respuesta
+conocida a mano, y son reproducibles.
+
+## Protocolo A — 100 negativos sampleados (3 seeds)
+
+| Modelo | RMSE | MAE | NDCG@10 | Recall@10 | Prec@10 | HitRate@10 | MAP@10 | MRR |
+|---|---|---|---|---|---|---|---|---|
+| Popularidad | 2.2363 | 1.5828 | 0.4582 | 0.3304 | 0.3588 | 0.8337 | 0.3808 | 0.6601 |
+| Content-based | 2.2388 | 1.5697 | 0.1389 | 0.1029 | 0.1369 | 0.5691 | 0.0843 | 0.2781 |
+| Item-kNN | 2.2870 | 1.6044 | 0.5523 | 0.4321 | 0.4502 | 0.8770 | 0.5013 | 0.7296 |
+| CF clásico | **2.1951** | **1.5206** | 0.5760 | 0.4493 | 0.4675 | 0.8838 | 0.5320 | 0.7461 |
+| Neural CF (reg) | 2.2394 | 1.5676 | 0.4071 | 0.2997 | 0.3272 | 0.8189 | 0.3223 | 0.6022 |
+| Neural CF (rank) | (6.5250)† | (5.5523)† | 0.5198 | 0.4132 | 0.4285 | 0.8732 | 0.4598 | 0.7034 |
+| Two-Tower (reg) | 2.2318 | 1.5498 | 0.2897 | 0.2132 | 0.2381 | 0.7464 | 0.2033 | 0.4829 |
+| Two-Tower (rank) | (5.1471)† | (4.3877)† | 0.6076 | **0.4991** | 0.4987 | **0.9267** | 0.5651 | 0.7673 |
+| **ROUTER** | **2.1951** | **1.5206** | **0.6159** | 0.4985 | **0.4998** | 0.9233 | **0.5727** | **0.7748** |
+
+El router gana también en las métricas nuevas: **MAP@10 (0.5727), MRR (0.7748) y
+Precision@10 (0.4998)**. MRR importa aparte porque mide la posición del PRIMER
+acierto, que es lo que ve un usuario que solo mira el principio de la lista.
+
+**La ventaja del Two-Tower CRECE con la longitud de la lista** — patrón no medido
+hasta ahora:
+
+| | k=5 | k=10 | k=20 |
+|---|---|---|---|
+| Recall CF | 0.3210 | 0.4493 | 0.5733 |
+| Recall Two-Tower | 0.3438 | 0.4991 | **0.6838** |
+| ventaja | +0.023 | +0.050 | **+0.111** |
+
+Y **Popularidad es el único modelo cuyo NDCG BAJA al crecer k** (0.4696 → 0.4582
+→ 0.4449): se lleva los aciertos fáciles en las primeras posiciones y después no
+aporta nada. Es el comportamiento esperable de un ranking sin personalización, y
+queda demostrado en vez de asumido.
+
+**Cold-start en predicción de rating (nuevo).** Hasta ahora H2 se sostenía solo
+con métricas de ranking. Los RMSE/MAE segmentados lo muestran también en
+regresión:
+
+| Modelo | RMSE cold | MAE cold |
+|---|---|---|
+| Popularidad, Item-kNN, Neural CF (reg y rank) | 2.4561 | 1.7861 |
+| Content-based | **2.3469** | 1.6579 |
+| Two-Tower (regresión) | 2.3678 | **1.6544** |
+
+Los cuatro primeros dan **el mismo valor exacto hasta el cuarto decimal** porque
+ninguno puede puntuar un ítem sin historia y todos caen al promedio global —
+es la firma de la ausencia de capacidad, no una coincidencia. Los dos modelos
+con representación de contenido son los únicos que producen una predicción real.
+
+## Protocolo B — catálogo completo (48.868 ítems, seed 42)
+
+Único protocolo donde las beyond-accuracy tienen sentido: con 100 negativos la
+cobertura queda acotada por construcción.
+
+| Modelo | NDCG@10 | Recall@10 | Cobertura | Gini | Novedad | Diversidad | Serendipia |
+|---|---|---|---|---|---|---|---|
+| Popularidad | 0.0197 | 0.0162 | 0.12% | 0.9997 | 8.79 | 0.6694 | **0.0000** |
+| Content-based | 0.0005 | 0.0003 | 3.29% | 0.9897 | **17.96** | **0.7524** | 0.0007 |
+| Item-kNN | 0.0260 | 0.0196 | 1.42% | 0.9975 | 9.48 | 0.6306 | 0.0182 |
+| CF clásico | 0.0260 | 0.0203 | 1.04% | 0.9971 | 9.59 | 0.6269 | 0.0170 |
+| Neural CF (reg) | 0.0093 | 0.0071 | 0.08% | 0.9998 | 11.08 | 0.6351 | 0.0056 |
+| Neural CF (rank) | 0.0187 | 0.0123 | 0.85% | 0.9985 | 9.01 | 0.6568 | 0.0109 |
+| Two-Tower (reg) | 0.0121 | 0.0079 | **5.19%** | **0.9805** | 14.65 | 0.6312 | 0.0077 |
+| Two-Tower (rank) | 0.0238 | 0.0164 | 4.59% | 0.9813 | 11.86 | 0.6299 | 0.0220 |
+| **ROUTER** | **0.0312** | **0.0243** | 1.55% | 0.9963 | 10.10 | 0.6298 | **0.0221** |
+
+### Serendipia: el Two-Tower y el router encuentran lo que Popularidad no
+
+Definición de Ge, Delgado-Battenfeld & Jannach (RecSys 2010): fracción del top-k
+que es **relevante Y además inesperada**, con Popularidad como modelo primitivo.
+
+**Popularidad da exactamente 0.0000**, como corresponde por construcción (es el
+primitivo, se cancela consigo misma) — sirve de verificación de que la métrica
+está bien implementada. Y el resultado: **ROUTER 0.0221 y Two-Tower 0.0220
+superan a CF (0.0170) en un 30%**. No es solo que acierten más; los aciertos que
+suman son los que el usuario no habría conseguido sin el sistema, que es
+exactamente lo que justifica que el sistema exista.
+
+### Content-based: por qué la novedad sola no significa nada
+
+Content-based tiene la **novedad más alta (17.96, el doble que CF)** y la
+**diversidad intra-lista más alta (0.7524)** de toda la tabla, con un NDCG de
+**0.0005** — es decir, maximizó dos métricas beyond-accuracy recomendando libros
+oscuros prácticamente al azar. **La serendipia lo detecta (0.0007)** justamente
+porque exige relevancia además de sorpresa.
+
+Esto es el argumento empírico de por qué las beyond-accuracy nunca se reportan
+solas y por qué la serendipia es la métrica correcta del conjunto: novedad,
+cobertura y Gini se pueden maximizar degradando el sistema; la serendipia no.
+
+### La inversión de H1 se achicó, y el router gana igual
+
+| | medición anterior | ahora |
+|---|---|---|
+| CF full-catalog | 0.0277 | 0.0260 |
+| Two-Tower full-catalog | 0.0183 | **0.0238** |
+| desventaja del TT | −34% | **−8%** |
+| ROUTER | 0.0306 | **0.0312** |
+
+**La inversión persiste y hay que reportarla**, pero dejó de ser un abismo: las
+mejoras acumuladas (autor, editorial, epochs=10) cerraron casi tres cuartos de
+la brecha bajo el protocolo desfavorable. Y el **ROUTER supera a CF por 20%
+(0.0312 vs 0.0260) en catálogo completo**, además de ganar bajo el protocolo
+sampleado: sigue siendo la única configuración robusta a la elección de
+protocolo, ahora con más margen.
+
+### Diversidad intra-lista: la métrica que no discrimina
+
+Los valores van de 0.6269 a 0.6694 para ocho de los nueve modelos — el único que
+se despega es Content-based (0.7524), y por las razones equivocadas. Se reporta
+por completitud, pero **no separa modelos en este dataset** y no conviene
+apoyar ninguna conclusión en ella.
+
+
+---
+
+# Significancia del router: tres correcciones a afirmaciones previas (2026-09-16)
+
+`experimentos/10_router_pareado.py`. Existe porque la afirmación central de la
+tesis —que el router supera a los DOS modelos que combina— se apoyaba en
+`resultados/router_v5_comun.csv`, del 2026-09-09, que (a) lo generó un script
+suelto nunca guardado, o sea que no era reproducible, y (b) tenía el router con
+el bug de `epochs=5` en su Two-Tower interno.
+
+Al re-medirlo con el router corregido, **tres afirmaciones previas no
+sobreviven**. Las tres tienen la misma causa: el Two-Tower mejoró (autor,
+editorial, epochs=10) y eso comprimió las diferencias que dependían de que
+fuera débil.
+
+## A) Protocolo sampleado, 5 seeds, Wilcoxon por usuario
+
+| Modelo | NDCG@10 | Recall@10 |
+|---|---|---|
+| CF clásico | 0.5756 ± 0.0013 | 0.4496 |
+| Two-Tower | 0.6094 ± 0.0056 | 0.5011 |
+| **ROUTER** | **0.6167 ± 0.0015** | **0.5012** |
+| fusión (control) | 0.5815 ± 0.0049 | 0.4595 |
+
+| Comparación | Δ NDCG | seeds significativos |
+|---|---|---|
+| ROUTER vs CF | **+0.0411** | **5/5** |
+| ROUTER vs Two-Tower | +0.0073 | **1/5** |
+| ROUTER vs CF (recall) | +0.0515 | 5/5 |
+| ROUTER vs Two-Tower (recall) | **+0.0001** | 1/5 |
+
+### Corrección 1: el router NO supera al Two-Tower bajo el protocolo sampleado
+
+La ventaja en NDCG es consistente en dirección (5/5 seeds a favor) pero
+**significativa por usuario en solo 1/5**, y en Recall la diferencia es
+**+0.0001**: están empatados. La versión anterior de esta afirmación —"el router
+gana a los dos, Wilcoxon por usuario significativo en 5/5"— venía de la corrida
+del 2026-09-09 con el Two-Tower subentrenado, y **no se sostiene**.
+
+Lo que sí se sostiene con holgura es la comparación contra CF: +0.0411 de NDCG,
+5/5 seeds, p entre 6e-19 y 6e-17.
+
+### Corrección 2: el control de fusión ya no falla, hay que reformularlo
+
+El control mide qué pasa si en vez de CONMUTAR por segmento se PROMEDIAN los
+percentiles de ambos modelos. Antes la fusión no le ganaba a CF, y eso atribuía
+limpiamente la ganancia a la conmutación. Ahora **sí le gana**: +0.0059,
+significativo en 3/5 seeds.
+
+La atribución sobrevive, pero cuantitativa en vez de binaria:
+
+```
+ganancia del router sobre CF:   +0.0411
+ganancia de la fusión sobre CF: +0.0059   (14%)
+=> conmutar aporta 7 veces más que ensamblar
+```
+
+Es una conclusión mejor que la anterior porque descompone en vez de afirmar un
+absoluto, pero **la frase "la fusión no le gana a CF" hay que sacarla**: con un
+Two-Tower más fuerte, promediar los dos rankings también mejora.
+
+## B) Catálogo completo, Wilcoxon por usuario (seed 42)
+
+Hasta ahora este protocolo no tenía ningún test: la frase "el router gana bajo
+los dos protocolos" se apoyaba, en esta mitad, en un número suelto.
+
+| Comparación | valores | p | veredicto |
+|---|---|---|---|
+| ROUTER vs CF | 0.0312 vs 0.0260 | **1.33e-05** | significativo |
+| ROUTER vs Two-Tower | 0.0312 vs 0.0248 | **0.0172** | significativo |
+| **CF vs Two-Tower** | 0.0260 vs 0.0248 | **0.495** | **NO significativo** |
+
+### Corrección 3: bajo catálogo completo no hay inversión, hay empate
+
+`p=0.495`. CF y el Two-Tower son **estadísticamente indistinguibles** en
+catálogo completo. Las mediciones anteriores daban una inversión a favor de CF
+con p=0.011-0.034, pero eran con el Two-Tower más débil; al mejorarlo, la brecha
+cayó a 0.0012 y el test dejó de detectarla.
+
+**Cómo hay que enunciar la dependencia del protocolo a partir de ahora:** no es
+*"el protocolo da vuelta el ganador"* sino *"el protocolo hace desaparecer la
+ventaja"*. Bajo negativos sampleados el Two-Tower supera a CF (9/10 seeds
+significativo por usuario); bajo catálogo completo empatan. Sigue siendo
+dependencia del protocolo, y sigue siendo el punto de Krichene & Rendle, pero
+es menos dramático de lo que se venía afirmando y hay que decirlo así.
+
+## Enunciado honesto del router, para el Cap. 6
+
+> Bajo el protocolo sampleado, el Two-Tower y el router están empatados y ambos
+> superan a CF clásico. Bajo catálogo completo, el router supera a los dos, y CF
+> y el Two-Tower empatan. **El router es el único modelo que nunca es superado,
+> y el único que gana algo bajo ambos protocolos.**
+
+Sigue siendo el mejor de la tabla y sigue siendo defendible como aporte, pero ya
+no corresponde decir "le gana a los dos claramente".
+
+**Observación mecánica que vale la pena reportar:** la ganancia del router vive
+en la brecha entre sus dos componentes. A medida que el Two-Tower mejoró, esa
+brecha se achicó y con ella el margen del router (de +0.0166 a +0.0073 en NDCG,
+y a +0.0001 en Recall). Es coherente con la naturaleza de un conmutador: si un
+componente domina en casi todo el rango, no queda mucho que arbitrar. Y es la
+razón por la que hay que re-verificar el umbral con el Two-Tower actual.
+
+## Nota sobre la tabla única
+
+`09_metricas_completas.py --seeds 5` reproduce **exactamente** los valores de la
+tabla maestra (Popularidad 0.4581, CF 0.5756, Two-Tower 0.6080, ROUTER 0.6177),
+con 9 métricas adicionales. Deja de haber "tres tablas": hay una tabla del
+protocolo sampleado y otra del catálogo completo, que responden preguntas
+distintas.
+
+**Reparto del test según el umbral del router** (dato útil para explicar qué
+hace el modelo): con `umbral=10`, el Two-Tower atiende el **86,7% de los libros**
+pero solo el **53,1% de las filas de test**. La diferencia es la cola larga:
+muchísimos libros con poca evidencia, pocos libros con muchísima. El router
+parte el test casi por la mitad.
+
+
+---
+
+## Auditoría completa de los experimentos (2026-09-16)
+
+Revisión sistemática de los 11 scripts de `experimentos/` y de los artefactos
+que generan. **Verificado sin problemas:** todos los scripts cargan datos por
+`config_final.cargar_datos()`; la separación validación/test se respeta sin
+excepciones (03, 05, 06, 07, 08 y 11 sobre validation; 01, 02, 04, 09 y 10 sobre
+test); `criticas_variant="tune"` está en todos los que corren sobre validation;
+las 15 llamadas a `evaluate()` pasan `train=train` (el fix que excluye del pool
+de negativos lo que el lector ya leyó); no queda ni un hiperparámetro escrito a
+mano fuera de `config_final`; `experiment.py` delega correctamente; 16 tests en
+verde.
+
+**Seis hallazgos, dos con consecuencia:**
+
+**(1) `06_hiperparametros_nunca_tuneados.py` corrió SIN `editorial`.** La cola
+lo arrancó automáticamente al terminar el 05, antes de que se adoptara la
+feature. Se confirma por coincidencia exacta: su "config actual" da 0.4192, el
+mismo valor que la base pre-editorial del 05 en seed 42 (la versión con
+editorial da 0.4211). El barrido de los 16 hiperparámetros quedó medido
+alrededor de una configuración que ya no es la final.
+
+La conclusión general ("ninguno supera el ruido") es poco probable que se dé
+vuelta, pero **`cat_dim` sí puede cambiar**: con dos categóricos en vez de uno
+el bloque concatenado duplica su tamaño, así que el óptimo de esa dimensión no
+tiene por qué ser el mismo. Y es el experimento que respalda la afirmación de
+que el Two-Tower **no** estaba subtuneado, que es una afirmación de titular:
+corresponde que esté medida sobre la configuración final. Se re-corre.
+
+**(2) `revalidacion_negativos.csv` fue sobrescrito por una corrida parcial.** La
+re-corrida de `solo-ID` con `--solo` escribía al mismo archivo que la corrida
+completa y lo dejó con 3 filas. Los resultados de solo-contenido, torre de
+usuario e híbrido sobrevivían sólo en el log de la consola. Es exactamente el
+modo de falla que `experimentos/` existe para eliminar. Corregido: una corrida
+parcial escribe ahora a `revalidacion_negativos_parcial.csv`. Se re-corre el 07
+completo.
+
+**(3) Docstring desactualizado en `02_h1_multiseed.py`:** enumeraba una
+configuración (`content_source=ambos`, sin `autor` ni `editorial`, epochs=5) que
+dejó de ser la vigente, mientras el código ya leía la correcta de
+`config_final`. Documentación mintiendo sobre código correcto — el modo de falla
+más difícil de detectar, porque nada se rompe. Corregido: el docstring ya no
+enumera configuración, remite a `config_final`.
+
+**(4) Afirmaciones superadas sin marcar.** Cuatro pasajes de entradas anteriores
+quedaron contradichos por las correcciones del 2026-09-16 (el control de fusión,
+el "5/5 contra ambos", la inversión con p=0.034). Marcados en el lugar con
+`[SUPERADO 2026-09-16]` en vez de reescribirlos, para que la bitácora conserve
+qué se creía en cada momento.
+
+**(5) `tabla_maestra.csv` quedó redundante:** `metricas_completas_sampleado.csv`
+con 5 seeds reproduce sus valores exactos y agrega 9 métricas. La tabla maestra
+se mantiene porque `01_tabla_maestra.py` es más rápido de correr como chequeo,
+pero la tabla del capítulo sale de la unificada.
+
+**(6) `router_v5_comun.csv` (2026-09-09) es obsoleto:** router con el bug de
+`epochs=5`, y generado por un script que no existe. Reemplazado por
+`router_pareado_sampleado.csv`. Se conserva sólo como registro histórico; **no
+citar sus números.**
+
+
+---
+
+## Re-barrido del umbral del router (2026-09-16)
+
+`experimentos/11_umbral_router.py`, 3 seeds sobre validación. El `umbral=10` se
+había elegido el 2026-09-09, con un Two-Tower más débil (sin `autor`, sin
+`editorial`, epochs=5). Si el componente frío mejora, el punto de corte óptimo
+debería correrse hacia arriba — conviene cederle más rango del catálogo.
+
+| umbral | NDCG@10 | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|
+| CF solo | 0.4041 | 0.3146 | 0.0114 | **0.2437** |
+| 0 | 0.4262 | 0.3460 | 0.1306 | 0.2195 |
+| 5 | 0.4266 | 0.3486 | 0.1310 | 0.2197 |
+| **10 (actual)** | 0.4269 | 0.3507 | 0.1330 | 0.2195 |
+| 20 | 0.4286 | 0.3526 | 0.1370 | 0.2185 |
+| **30 (máximo)** | **0.4290** | **0.3535** | 0.1402 | 0.2173 |
+| 50 | 0.4266 | 0.3512 | 0.1455 | 0.2151 |
+| 100 | 0.4209 | 0.3479 | 0.1565 | 0.2106 |
+| 300 | 0.4205 | 0.3473 | 0.1650 | 0.2074 |
+| Two-Tower solo | 0.4190 | 0.3483 | **0.1689** | 0.2063 |
+
+**El óptimo sí se movió de 10 a 30, en la dirección predicha, pero por +0.0021:
+dentro del ruido (~0.003). No se adopta; `umbral=10` se sostiene.**
+
+### La curva se comporta como tiene que comportarse
+
+Sube desde cerca de CF, alcanza un máximo intermedio y con umbral alto
+**converge al Two-Tower solo** (0.4205 en 300 contra 0.4190 del Two-Tower puro).
+Eso confirma empíricamente que el router es un continuo entre sus dos
+componentes y no un tercer modelo con comportamiento propio: los dos extremos
+del barrido reproducen a cada componente por separado.
+
+### El umbral es una perilla limpia del trade-off
+
+`hit_cold` crece monótonamente con el umbral (0.1306 → 0.1650) y `hit_warm`
+decrece monótonamente (0.2195 → 0.2074), mientras el NDCG se mantiene casi plano
+entre 0 y 50. **No es un hiperparámetro frágil que haya que calibrar con
+precisión: es un control de diseño.** Un operador puede elegir la cobertura de
+cold-start que necesite y pagar muy poco en precisión agregada dentro de un
+rango amplio.
+
+### Hallazgo principal: el 89% de la ganancia está en la regla más simple
+
+```
+CF solo             0.4041
+umbral=0            0.4262   <- solo los ítems con CERO interacciones van al Two-Tower
+mejor (umbral=30)   0.4290
+```
+
+Con `umbral=0` —la regla más simple posible, "si el libro no tiene ninguna
+interacción que lo maneje el modelo de contenido"— **ya se captura el 89% de
+toda la ganancia del router sobre CF** (+0.0221 de +0.0249). El ajuste fino del
+umbral aporta el 11% restante.
+
+**Esto fortalece el aporte en vez de debilitarlo.** La contribución no es "hay
+un umbral óptimo que requiere calibración", sino "basta con enrutar los ítems
+sin historia, y el resultado es robusto a dónde exactamente se ponga el corte".
+Es más simple de explicar, más barato de desplegar y bastante más difícil de
+atacar: no depende de haber acertado un hiperparámetro en validación.
+
+**Cómo enunciarlo en el Cap. 6.** Reportar la curva completa, no sólo el
+óptimo. Muestra tres cosas a la vez: que el método no es sensible al valor
+exacto, que los extremos degeneran correctamente en cada componente, y que la
+mayor parte del efecto proviene de un caso estructural (ítems sin evidencia
+colaborativa) y no de un ajuste fino.
+
+
+---
+
+# Robustez temporal: el patrón replica en una ventana independiente (2026-09-16)
+
+`experimentos/12_robustez_temporal.py`, 3 seeds. Todos los resultados del
+capítulo salen de una sola ventana (train ≤2024 / test 2025+). La pregunta
+obvia es si lo observado es un hallazgo o una particularidad de ese corte. Se
+repite la comparación central sobre **train ≤2023 / test 2024**, con el mismo
+filtro del protocolo común y **sin re-tunear** (la pregunta es si la config
+elegida para la ventana original TRANSFIERE, no si existe alguna config que
+funcione en 2024).
+
+La ventana de robustez no es degenerada: **1.153 lectores de test** —más que
+los 878 de la principal— y 21,1% de cold-start de ítem, comparable al 23,7%.
+
+| Modelo | NDCG@10 | Recall@10 | hit cold | hit warm |
+|---|---|---|---|---|
+| CF clásico | 0.4647 | 0.4091 | 0.0060 | **0.3531** |
+| Two-Tower | 0.4830 | 0.4436 | **0.2618** | 0.3090 |
+| **ROUTER** | **0.4933** | **0.4486** | 0.2117 | 0.3241 |
+
+**Los cuatro patrones replican:**
+
+```
+[REPLICA] Two-Tower supera a CF en cold-start   (0.2618 vs 0.0060, 43x)
+[REPLICA] CF supera al Two-Tower en warm-start  (0.3531 vs 0.3090)
+[REPLICA] Two-Tower supera a CF en NDCG         (0.4830 vs 0.4647)
+[REPLICA] el router supera a CF en NDCG         (0.4933 vs 0.4647)
+```
+
+Los valores absolutos son más bajos que en la ventana principal (CF 0.4647 vs
+0.5756), como corresponde entre ventanas distintas; lo que se sostiene es el
+patrón relativo, que es lo que la tesis afirma.
+
+**Y un resultado que rehabilita parcialmente al router:** en esta ventana el
+router **sí** supera al Two-Tower con Wilcoxon por usuario en **3/3 seeds**,
+cuando en la ventana principal era 1/5. La debilidad de esa comparación puede
+ser específica de la ventana 2025 y no una propiedad general del método. La
+evidencia queda mixta pero se inclina a favor, y **corresponde reportar las dos
+ventanas**, no quedarse con la que conviene.
+
+Significancia en esta ventana: TT vs CF **2/3**, ROUTER vs CF **3/3**,
+ROUTER vs TT **3/3**.
+
+---
+
+# Intervalos de confianza y cold-start de LECTOR (2026-09-16)
+
+`experimentos/13_intervalos_y_segmentos.py`, seed 42, bootstrap de 10.000
+remuestreos sobre los 878 lectores de test.
+
+## A) Intervalos de confianza al 95%
+
+Hasta ahora todo se reportaba con p-valores ("significativo en 9/10 seeds"). Un
+p-valor dice si la diferencia se distingue de cero, no cuánto vale ni con cuánta
+incertidumbre.
+
+| Comparación | NDCG@10 [IC 95%] | Recall@10 [IC 95%] |
+|---|---|---|
+| Two-Tower − CF | +0.0229 [+0.0091, +0.0368] | +0.0432 [+0.0274, +0.0599] |
+| ROUTER − CF | +0.0372 [+0.0287, +0.0458] | +0.0490 [+0.0364, +0.0624] |
+| **ROUTER − Two-Tower** | +0.0142 [+0.0048, +0.0236] | **+0.0059 [−0.0046, +0.0163]** |
+| CF − Popularidad | +0.1230 [+0.1068, +0.1396] | +0.1226 [+0.1052, +0.1404] |
+| Two-Tower − Popularidad | +0.1459 [+0.1263, +0.1657] | +0.1657 [+0.1439, +0.1878] |
+
+El Recall del router contra el Two-Tower **incluye el cero**: no es
+distinguible.
+
+### Advertencia metodológica, importante para no sobreinterpretar
+
+Este bootstrap remuestrea **usuarios** sobre **un solo seed**. Responde "si me
+hubieran tocado otros lectores, ¿se mantendría la diferencia?" — pero **no**
+responde "si volviera a entrenar, ¿se mantendría?". Y son dos fuentes de
+incertidumbre distintas:
+
+- **Muestreo de usuarios** → lo captura el bootstrap.
+- **Aleatoriedad del entrenamiento** → lo captura el multi-seed.
+
+Para la comparación router-vs-Two-Tower, el multi-seed mostró significancia en
+solo 1/5 seeds, o sea que **ahí domina el ruido de entrenamiento**. Por lo
+tanto el intervalo de NDCG que no cruza cero **subestima la incertidumbre
+real**. Hay que reportar las dos cosas y decir explícitamente cuál mide qué;
+presentar solo el IC sería más preciso en apariencia y menos honesto.
+
+## B) Cold-start de LECTOR — el eje que faltaba
+
+Toda la tesis mide cold-start de ÍTEM. El de LECTOR nunca se había medido.
+NDCG@10 por historial del lector en train:
+
+| historial | n | Popularidad | CF | Two-Tower | ROUTER |
+|---|---|---|---|---|---|
+| **0** | 14 | **0.6899** | 0.1602 | 0.1602 | 0.1602 |
+| 1-5 | 60 | 0.3778 | 0.4698 | 0.4872 | **0.4960** |
+| 6-20 | 103 | 0.4241 | 0.5578 | 0.5806 | **0.6023** |
+| 21-100 | 304 | 0.4424 | 0.5844 | 0.5994 | **0.6163** |
+| 101+ | 397 | 0.4755 | 0.6088 | 0.6395 | **0.6510** |
+
+**Para un lector sin historial, Popularidad gana por goleada (0.6899 vs
+0.1602), y CF, Two-Tower y router dan el mismo valor exacto** — ninguno puede
+representar a un usuario que nunca vio, y los tres caen al mismo fallback. Esa
+identidad hasta el cuarto decimal es, otra vez, la firma de una capacidad
+ausente, no una coincidencia.
+
+Y el espejo es perfecto: **Popularidad es el único modelo cuyo NDCG BAJA al
+crecer el historial** (0.6899 → 0.4755), mientras los otros tres suben ~0.48.
+
+**Con esto el cuadro de especialización queda completo y honesto:**
+
+- **ítem frío** → gana el Two-Tower, con una brecha enorme (H2)
+- **lector frío** → **ningún modelo personalizado sirve; la respuesta correcta
+  es popularidad**
+
+Lo segundo es un límite real del trabajo, bien medido, y conviene apropiárselo
+en el capítulo antes de que lo señale un jurado. Sugiere además la extensión
+natural: el router conmuta hoy por temperatura del ÍTEM; podría conmutar también
+por temperatura del LECTOR, enviando a Popularidad los lectores nuevos. Con 14
+usuarios en test no movería la métrica agregada, pero es la respuesta de
+ingeniería correcta y vale como trabajo futuro.
+
+**Salvedad de tamaño:** el segmento de historial 0 tiene 14 lectores. El
+mecanismo es estructural (ningún modelo colaborativo puede puntuar un usuario
+desconocido), pero el valor puntual 0.6899 está medido sobre pocos casos y no
+conviene citarlo con precisión de cuatro decimales.
+
+---
+
+# Re-corrida del barrido de hiperparámetros sobre la config final (2026-09-16)
+
+`06_hiperparametros_nunca_tuneados.py` había corrido sin `editorial` (la cola lo
+arrancó antes de que se adoptara la feature). Re-corrido sobre la configuración
+final, la conclusión **se mantiene: ninguna variante se adopta**.
+
+Pero el detalle de cómo se mantiene es lo interesante. **`cat_dim=64` sí superó
+el ruido en el barrido de un seed (+0.0056)** — exactamente el parámetro que se
+había anticipado que podía darse vuelta, porque con dos categóricos en lugar de
+uno el bloque concatenado duplica su tamaño. La confirmación con 3 seeds lo
+descartó:
+
+```
+cat_dim=64  seed 42: +0.0045   seed 1: -0.0010   seed 2: -0.0000
+            delta medio +0.0011, gana 1/3 seeds  ->  no adoptar
+```
+
+**El paso de confirmación hizo exactamente su trabajo**: un resultado de un solo
+seed que parecía real resultó ser ruido. Vale reportarlo así en el capítulo —
+muestra que el criterio de adopción no es "el número subió" sino "el número sube
+de forma reproducible", que es la diferencia entre tunear y sobreajustar a
+validación.
+
+El resto de los 15 puntos del barrido siguen dentro del ruido o peor, con el
+mismo ordenamiento que antes (`lr_schedule` y `batch_size=16384` los peores).
+**La afirmación "el Two-Tower no estaba subtuneado" queda ahora medida sobre la
+configuración final**, que era el reparo.
+
+`07_revalidacion_negativos.py` re-corrido completo: el CSV quedó reconstruido
+con las 10 configuraciones y los valores son idénticos a los ya reportados (ese
+script ya había corrido con `editorial`).
+
+
+---
+
+# Costo computacional de los nueve modelos (2026-09-16)
+
+`experimentos/14_costo_computacional.py`. El capítulo comparaba nueve modelos
+por precisión sin decir nada de lo que cuestan, que es la primera pregunta de
+quien quiera desplegarlos. La inferencia se mide sobre el **catálogo completo**
+(48.868 ítems), que es el escenario real: un sistema desplegado no tiene 100
+candidatos preseleccionados.
+
+| Modelo | entrenamiento | inferencia | parámetros propios | externos |
+|---|---|---|---|---|
+| Popularidad | 0.1 s | 27.8 ms | 92.098 | — |
+| Content-based | 7.1 s | 106.5 ms | 914.580 | 37,6 M |
+| **Item-kNN** | 24.1 s | 99.2 ms | **42.810.665** | — |
+| CF clásico | 2.6 s | 73.1 ms | 1.758.289 | — |
+| Neural CF (reg) | 20.8 s | 97.0 ms | 2.729.313 | — |
+| Neural CF (rank) | 25.2 s | 95.8 ms | 2.729.313 | — |
+| Two-Tower (reg) | 42.6 s | **33.2 ms** | 12.802.304 | 38,5 M |
+| Two-Tower (rank) | 287.4 s | **34.3 ms** | 12.802.304 | 38,5 M |
+| ROUTER | 292.2 s | 167.9 ms | 14.560.593 | 38,5 M |
+
+"Externos" son los embeddings pre-entrenados de sentence-transformers: costo de
+memoria real al desplegar, pero no capacidad aprendida por el modelo. Se
+reportan aparte para no atribuirle al Two-Tower 38 M de parámetros que vienen de
+un modelo de lenguaje de terceros.
+
+## Tres observaciones que el capítulo no tenía
+
+**1. El Two-Tower infiere MÁS BARATO que CF** (34.3 ms contra 73.1 ms, 0.5x).
+Precomputa los embeddings de ítem, así que puntuar el catálogo entero es un solo
+producto matriz-vector. **Todo su costo está en el entrenamiento** (111x CF),
+que se paga una vez y offline. Para un servicio, el costo que importa es el de
+inferencia — y ahí el modelo "caro" es el más barato de los dos.
+
+**2. Item-kNN es el modelo más pesado de la tabla: 42,8 M de valores
+almacenados, 24,3x CF y 3,3x los parámetros aprendidos del Two-Tower.** Guarda
+la matriz de similitud ítem-ítem completa; no comprime los datos, los indexa.
+Es un matiz que conviene reportar porque item-kNN se presenta habitualmente
+—incluso en la crítica de Dacrema et al.— como la baseline simple y barata:
+es simple conceptualmente y barata de entrenar, pero es la más cara de sostener
+en memoria.
+
+**3. El objetivo de ranking cuesta 6,7x más que el de regresión en el mismo
+Two-Tower** (287.4 s contra 42.6 s). Es esperable y explicable: la variante de
+ranking es list-wise con `n_negativos=8`, así que cada fila de entrenamiento se
+convierte en 9 candidatos a puntuar. El objetivo no solo cambia la calidad (ver
+"el objetivo explica el 87,8% de la brecha"), también cambia el costo un orden
+de magnitud.
+
+## La recomendación de despliegue, cruzando costo con significancia
+
+```
+Two-Tower (rank)   +0.0324 de NDCG sobre CF   111x entrenamiento   0.5x inferencia
+ROUTER             +0.0421 de NDCG sobre CF   113x entrenamiento   2.3x inferencia
+```
+
+El router paga **2,3x de inferencia** —corre los dos modelos en cada request—
+para ganar +0.0097 sobre el Two-Tower solo. Y ese +0.0097 es exactamente la
+diferencia que **no resulta distinguible** en la ventana principal (significativa
+en 1/5 seeds; el IC del Recall incluye el cero).
+
+**Cruzando ambos experimentos, la recomendación de ingeniería es:**
+
+> Si el sistema rankea un conjunto pre-filtrado de candidatos, **el Two-Tower
+> solo es la mejor opción**: casi toda la ganancia, con inferencia más barata
+> que la propia baseline. Si rankea el catálogo completo —el escenario realista—
+> **el router justifica su costo**, porque ahí sí supera al Two-Tower de forma
+> significativa (p=0.017), igual que en la ventana de robustez 2024 (3/3 seeds).
+
+Ninguno de los dos experimentos daba esta conclusión por separado. Y es el tipo
+de resultado que conviene al Cap. 6: no "mi modelo gana", sino "acá está el
+trade-off y acá está bajo qué condiciones conviene cada uno".
+
+**Advertencia obligatoria al reportar estas cifras:** son de una sola máquina
+(CPU, 8 hilos, sin GPU) y de implementaciones no optimizadas para producción —un
+Two-Tower real precomputa embeddings y resuelve la búsqueda con un índice ANN,
+no con un producto punto contra todo el catálogo. Sirven para comparar órdenes
+de magnitud entre modelos, no como cifras de referencia absolutas.
+
+
+---
+
+## Por qué el NDCG de validación es mucho menor que el de test (2026-09-16)
+
+Discrepancia que salta a la vista al poner las dos tablas juntas: el Two-Tower da
+**0.4190 en validación y 0.6080 en test**. No es un error ni una degradación: son
+**poblaciones de lectores distintas**, y el desglose lo cuantifica.
+
+| | validación | test |
+|---|---|---|
+| entrenamiento | 426.455 filas | 457.290 filas |
+| evaluación | 30.835 filas | 17.867 filas |
+| lectores evaluados | 1.738 | 878 |
+| **lectores SIN historial** | **36,5%** | **1,6%** |
+| historial mediano del lector | 16 | 88 |
+| positivos por lector (mediana) | 5 | 9 |
+| **cold-start de ÍTEM** | **23,7%** | **23,8%** |
+
+Aplicando a la composición de lectores de validación los valores de NDCG por
+segmento medidos en test:
+
+```
+NDCG esperado en validación por la sola composición de lectores:  0.4394
+NDCG observado en validación:                                     0.4190
+NDCG observado en test:                                           0.6080
+```
+
+**La composición de lectores explica el 89% de la brecha** (0.1686 de 0.1890). El
+resto corresponde a que `train_tune` tiene un 7% menos de datos de
+entrenamiento.
+
+**Causa estructural.** `train_tune` corta en 2022 y validación cubre 2023-24, de
+modo que incluye a todos los lectores que se incorporaron en esos dos años —
+para los cuales el modelo no tiene ninguna señal. Test cubre 2025+ con
+entrenamiento hasta 2024, y allí solo quedan los 878 lectores de larga data que
+siguieron puntuando. Validación no está peor medida: evalúa una población más
+difícil.
+
+### Consecuencia 1: los valores absolutos no son comparables entre splits
+
+Solo son válidas las comparaciones **dentro** de cada partición. Por eso las
+ablaciones se reportan como diferencias (−0.0169 del autor, +0.0040 de
+editorial) y nunca como valores absolutos junto a la tabla maestra. Conviene
+enunciarlo explícitamente en el Cap. 6: cualquier lector nota que 0.42 no es
+0.61 y va a preguntar.
+
+### Consecuencia 2: el reparo sobre la selección de hiperparámetros, y su respuesta
+
+Objeción legítima: si los hiperparámetros se eligieron sobre una partición con
+36,5% de lectores fríos, ¿la configuración no quedó optimizada para una
+población que no es la de test?
+
+La respuesta está en los números de arriba: **el desajuste ocurre en el eje del
+LECTOR, y ninguna feature de ese eje fue adoptada** — las dos que se probaron
+(perfil de contenido de los ítems puntuados, y texto propio del lector) dieron
+negativas. En el eje del ÍTEM, donde viven **todas** las features adoptadas
+(resumen, género, autor, editorial), las dos particiones son prácticamente
+idénticas: **23,7% contra 23,8% de cold-start**.
+
+Es decir: la presión de selección sobre lo que efectivamente se adoptó sí era
+representativa del escenario de test. Y la ventana de robustez 2024 confirma de
+forma independiente que la configuración transfiere.
+
+**Cómo reportarlo.** Este desglose va en el capítulo de metodología, no escondido
+en un anexo: convierte una discrepancia que parece un problema en evidencia de
+que se entiende de dónde viene cada número.
+
+
+---
+
+## Ablación de torres completa, sobre una sola base (2026-09-16)
+
+`experimentos/07_revalidacion_negativos.py`, 3 seeds sobre validación. La
+variante "torre de usuario con texto propio del lector" se había medido en
+`05_features_nuevas.py`, cuya base es anterior a la adopción de `editorial`
+(0.4149 contra 0.4190). Se movió a `07`, donde vive el resto de la ablación,
+de modo que **las cinco variantes salen de una misma corrida y comparten base**.
+
+| Variante | NDCG@10 | Recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|
+| **Híbrida (ID + contenido)** | **0.4190** | **0.3483** | **0.1689** | 0.2063 |
+| Solo ID, sin contenido | 0.3652 | 0.2881 | 0.0114 | **0.2242** |
+| Solo contenido, sin ID | 0.3104 | 0.2463 | 0.1160 | 0.1672 |
+| Torre de usuario = contenido de ítems | 0.3922 | 0.3268 | 0.1479 | 0.2010 |
+| Torre de usuario = texto propio del lector | 0.3900 | 0.3211 | 0.1450 | 0.2003 |
+
+**Corrección respecto de lo reportado antes.** Sobre la base vieja, el perfil de
+lector con texto propio daba 0.3855 y aparecía como el peor resultado de la
+tanda, por debajo del perfil con contenido de ítems (0.3922). Medido sobre la
+misma base da **0.3900**, y las dos variantes quedan **empatadas dentro del
+ruido** (0.0022 de diferencia).
+
+El enunciado correcto es mejor que el anterior: *ambos enfoques del lado del
+lector fallan, y fallan por igual* — −0.0268 y −0.0290 respecto de la torre
+híbrida. **Dos representaciones distintas del lector produciendo el mismo
+resultado negativo es evidencia más fuerte** que una siendo peor que la otra,
+porque sugiere que el límite está en el eje y no en la representación elegida.
+
+**Lección de procedimiento:** mezclar en una misma tabla filas medidas contra
+bases distintas produce comparaciones que parecen válidas y no lo son. El
+número absoluto de cada fila era correcto; lo incorrecto era ponerlas juntas.
+La regla que queda: **una tabla, una corrida**.
+
+
+---
+
+## PENDIENTE anotado: el sentimiento como escalar, no como embedding (2026-09-17)
+
+Idea que surge al revisar con Matt si las críticas se probaron lo suficiente.
+**No ejecutada; queda anotada como la única variante de H4 que vale la pena
+correr.**
+
+**La hipótesis.** Las seis configuraciones probadas hasta ahora usan el texto de
+la crítica como **vector de 768 dimensiones** (promedio, centroides por
+polaridad, perfil de lector). Nunca se probó usar el **sentimiento como un
+único número por libro**, que es una hipótesis distinta: puede que la señal
+exista y el embedding la diluya entre 768 dimensiones de las cuales la mayoría
+no habla de preferencia.
+
+**Por qué es plausible.** La validación de H4 del 2026-08-31 midió
+correlación sentimiento↔rating de **0,564 (Pearson)**, con rating promedio
+monótono por etiqueta: NEG 5.64, NEU 7.04, POS 8.15. Esa señal está medida y no
+se usó nunca en un modelo — solo sirvió para justificar que valía la pena
+intentar con las críticas.
+
+**Por qué las mediciones existentes la respaldan.** Todas las variantes de
+críticas siguen el mismo patrón: **mejoran hit cálido y destruyen hit frío**.
+Con polaridad, el hit cálido es el más alto de toda la tanda (0.2404 contra
+0.2058 de la base, +17%) mientras el frío cae a 0.0114. O sea que la señal
+existe y está concentrada donde el ítem tiene historia; lo que falla es el
+precio que se paga por ella. Un escalar es mucho más barato que 768 dimensiones:
+no puede desplazar al resumen en la representación del ítem.
+
+**Qué NO va a resolver.** El cold-start. Ese límite es estructural y ya está
+entendido: un libro frío es frío porque nada le pasó antes del corte, así que
+cualquier texto sobre él es posterior — la información no existe al momento de
+predecir. Esta prueba solo puede mover el rendimiento en ítems **con historia**.
+
+**Cómo se haría.** `pysentimiento` (ya usado en la validación de H4) sobre las
+críticas con par en train, agregadas por libro a un escalar; concatenado al
+vector de contenido como una dimensión más, igual que el one-hot de género.
+Comparar en validación con 3 semillas contra la config final.
+
+**Prioridad:** después del resultado de la ventana de contexto (128 vs 512
+tokens), que está corriendo y afecta a la misma mitad del modelo.
+
+
+---
+
+## La ventana de contexto del encoder no explica nada (2026-09-17)
+
+`experimentos/18_ventana_de_contexto.py`, 3 seeds sobre validación.
+
+El modelo de embeddings corre con `max_seq_length=128`, el default de
+sentence-transformers para esta arquitectura. Medido sobre 3.000 resúmenes:
+**el 69,6% excede ese límite y se descarta el 38,4% de los tokens.** Como
+`resumen` es la fuente de contenido de la configuración final, el Two-Tower
+entrena sobre texto cortado.
+
+La limitación estaba anotada desde el 2026-09-07 y nunca se había medido. La
+razón que se dio entonces —"las pruebas de vecinos más cercanos salen
+coherentes"— es evidencia floja: que *Harry Potter* devuelva otros *Harry
+Potter* no dice nada sobre si el 38% descartado servía para **rankear**.
+
+El modelo es XLM-RoBERTa (pese al "mpnet" del nombre, que registra al maestro
+del que se destiló) y admite 512 tokens, donde solo el 0,8% de los resúmenes
+excede y se pierde el 0,6%.
+
+| Ventana | NDCG@10 | Recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|
+| 128 (actual) | 0.4190 | 0.3483 | **0.1689** | 0.2063 |
+| 512 | **0.4201** | **0.3502** | 0.1674 | **0.2075** |
+
+```
+delta de NDCG por seed:  +0.0015  +0.0027  -0.0012
+media +0.0010, gana 2/3 seeds  ->  no supera el ruido (~0.003)
+```
+
+**No se adopta.** Recuperar el 38,4% del texto no cambia el resultado.
+
+### Por qué, y qué dice sobre el modelo
+
+El comienzo de un resumen establece género, tono y de qué trata el libro; lo que
+sigue es detalle de trama. **El detalle de trama no predice preferencia.**
+
+Encaja con dos observaciones previas: el test de vecinos más cercanos reconoce a
+nivel franquicia y género, no de argumento; y el `content_net` comprime 787
+dimensiones de entrada a 64, o sea que el modelo ya descartaba casi toda la
+resolución del texto — más entrada no ayuda si la señal que extrae es gruesa.
+
+**Conclusión sobre el mecanismo:** el aporte del contenido en el Two-Tower es
+*«qué tipo de libro es»*, no *«qué pasa en el libro»*. Es una afirmación sobre
+cómo funciona el modelo, no una excusa por la limitación.
+
+### Valor del resultado negativo
+
+La limitación pasa de **pendiente sin medir** a **acotada con evidencia**: se
+descarta el 38,4% del texto y verificadamente no cambia el resultado. Es una
+afirmación más fuerte que la anterior, y responde por adelantado la pregunta
+obvia («¿probaste con el resumen completo?»).
+
+**Refuerza además la variante pendiente de H4** (sentimiento como escalar): si
+el detalle fino del texto no aporta, la granularidad gruesa es la adecuada, y un
+escalar por libro es la representación más gruesa posible.
+
+Los embeddings de 512 quedan en `data/processed/embeddings_resumen_512.*`, en
+archivos aparte de los de 128 — conservar la baseline es lo que permitió hacer
+esta comparación, y sobreescribirla la habría hecho imposible sin dejar rastro.
+
+
+---
+
+## El sentimiento como escalar: la hipótesis se confirma y el costo también (2026-09-17)
+
+`experimentos/19_sentimiento_escalar.py`, 3 seeds sobre validación. Séptima
+representación de críticas probada, y la única que no las usa como vector de 768
+dimensiones: polaridad del texto (P(POS) − P(NEG) vía pysentimiento, agregada
+por libro bajo el filtro anti-fuga por par) más un indicador de presencia,
+concatenados al vector de contenido igual que el one-hot de género.
+
+| Config | NDCG@10 | Recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|
+| base (config final) | **0.4190** | **0.3483** | **0.1689** | 0.2063 |
+| + sentimiento escalar | 0.4135 | 0.3424 | 0.0964 | **0.2247** |
+
+```
+NDCG   por seed:  -0.0070  -0.0020  -0.0075   media -0.0055, gana 0/3
+cálido por seed:  +0.0190  +0.0196  +0.0167   media +0.0184, gana 3/3
+```
+
+**La hipótesis se confirma en lo que predecía.** El hit cálido sube +0.0184 de
+forma consistente en las tres semillas — **el mayor salto en cálido de las siete
+representaciones probadas**, y con dos dimensiones contra las 768 de las
+anteriores. La señal de preferencia que hay en el texto de las críticas es, en
+efecto, esencialmente unidimensional y está donde el ítem tiene historia.
+
+**Pero el cold-start cae 43%** (0.1689 → 0.0964) y el agregado baja. No se
+adopta.
+
+### El diagnóstico: el indicador era el problema, no la polaridad
+
+El indicador de presencia se agregó con una justificación que parecía sólida:
+sin él, un libro sin críticas tendría polaridad 0, indistinguible de "tiene
+críticas y son neutras". La idea era que el modelo pudiera aprender a ignorar la
+polaridad cuando no hay dato.
+
+Lo que ocurrió es lo contrario:
+
+```
+correlación «tiene crítica» vs log(popularidad) :  0.465
+popularidad mediana con tiene=1 :  4    |    con tiene=0 :  1
+libros fríos con tiene=1        :  0 de 2.516  (0,0%)
+```
+
+**El indicador es un proxy de popularidad que vale cero para el 100% de los
+ítems fríos.** El modelo aprendió «tiene=0 → impopular → abajo» y lo aplicó a
+todos los libros nuevos. No fue la polaridad la que rompió el cold-start: fue la
+columna que se agregó para protegerlo.
+
+Es exactamente el modo de falla que se había identificado al descartar
+`anio_edicion` —una variable que separa fríos de cálidos por construcción del
+split y no por preferencia— construido esta vez a propósito y sin verlo.
+
+### Qué queda
+
+**H4 cierra con siete representaciones probadas**, incluida la más barata
+posible. Y con un enunciado más preciso que "las críticas no sirven":
+
+> El texto de las reseñas contiene señal de preferencia real y medible —mejora
+> el acierto en ítems con historia en todas las representaciones probadas, hasta
+> +0.0184 con la más simple— pero no hay forma de incorporarla sin pagar en
+> cold-start, porque toda variable derivada de las reseñas es también un
+> indicador de que el ítem tiene historia. El límite no es la representación del
+> texto: es que la disponibilidad de reseñas está perfectamente confundida con
+> la variable que el modelo necesita predecir.
+
+**Variante no probada que el diagnóstico sugiere:** la polaridad SIN el
+indicador. Dejaría al modelo sin forma de distinguir "sin críticas" de "críticas
+neutras", pero también sin el proxy de popularidad. No se corre por ahora:
+`anio_edicion`, la portada y la ponderación por rating quedaron todas fuera de
+alcance por la misma razón —el trabajo experimental está cerrado— y esta tiene
+el mismo perfil.

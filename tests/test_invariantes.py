@@ -238,3 +238,82 @@ def test_no_hay_datos_personales_en_lectores():
     cols = set(pd.read_parquet(P).columns)
     prohibidas = cols & {"nombre", "vive_en", "nacimiento"}
     assert not prohibidas, f"quedan datos personales sin seudonimizar: {prohibidas}"
+
+
+# ---------------------------------------------------------------------------
+# Metricas agregadas 2026-09-14. Casos con respuesta conocida a mano: si alguna
+# de estas se rompe, toda la tabla de metricas completas queda invalidada.
+# ---------------------------------------------------------------------------
+
+
+def test_gini_extremos():
+    """Gini = 0 cuando todo esta repartido parejo; alto cuando se concentra."""
+    from src.evaluation.metrics import gini
+
+    parejo = {"u": ["a"], "v": ["b"], "w": ["c"]}
+    concentrado = {"u": ["a"], "v": ["a"], "w": ["a"]}
+    assert gini(parejo, 3) == pytest.approx(0.0, abs=1e-9)
+    assert gini(concentrado, 3) > 0.6
+    # los items nunca recomendados TIENEN que contar: si no, un modelo que
+    # ignora medio catalogo pareceria mejor repartido de lo que es
+    assert gini(parejo, 100) > gini(parejo, 3)
+
+
+def test_novedad_es_autoinformacion():
+    """-log2(p): un item con 1 de 100 interacciones da exactamente 6.6439."""
+    from src.evaluation.metrics import novedad
+
+    assert novedad({"u": ["x"]}, {"x": 1}, 100) == pytest.approx(6.643856, abs=1e-5)
+    # mas popular -> menos novedoso
+    assert novedad({"u": ["x"]}, {"x": 50}, 100) < novedad({"u": ["x"]}, {"x": 2}, 100)
+
+
+def test_serendipia_exige_relevancia_Y_sorpresa():
+    """Las dos condiciones son necesarias: un acierto que Popularidad ya daba
+    NO cuenta, y una sorpresa que no es relevante tampoco."""
+    from src.evaluation.metrics import serendipia
+
+    rec = {"u": ["a", "b"]}
+    # 'a' es relevante pero el primitivo ya lo recomendaba -> solo cuenta 'b'
+    assert serendipia(rec, {"u": ["a"]}, {"u": {"a", "b"}}, 2) == pytest.approx(0.5)
+    # ambos relevantes y ninguno esperado -> 1.0
+    assert serendipia(rec, {"u": []}, {"u": {"a", "b"}}, 2) == pytest.approx(1.0)
+    # inesperados pero no relevantes -> 0.0
+    assert serendipia(rec, {"u": []}, {"u": set()}, 2) == pytest.approx(0.0)
+
+
+def test_diversidad_intra_lista():
+    """1 - coseno medio: ortogonales -> 1.0, identicos -> 0.0."""
+    from src.evaluation.metrics import diversidad_intra_lista
+
+    emb = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]])
+    idx = {"a": 0, "b": 1, "c": 2}
+    assert diversidad_intra_lista({"u": ["a", "b"]}, emb, idx) == pytest.approx(1.0, abs=1e-6)
+    assert diversidad_intra_lista({"u": ["a", "c"]}, emb, idx) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_mrr_y_map_posicionales():
+    """MRR mira solo el primer acierto; MAP pondera todas las posiciones."""
+    from src.evaluation.metrics import average_precision_at_k, mrr
+
+    assert mrr({"b"}, ["a", "b", "c"]) == pytest.approx(0.5)
+    assert mrr({"z"}, ["a", "b", "c"]) == pytest.approx(0.0)
+    # aciertos en las posiciones 1 y 3: (1/1 + 2/3) / 2
+    assert average_precision_at_k({"a", "c"}, ["a", "b", "c"], 3) == pytest.approx(0.833333, abs=1e-5)
+    # el mismo par de aciertos mas arriba tiene que puntuar mejor
+    mejor = average_precision_at_k({"a", "b"}, ["a", "b", "c"], 3)
+    assert mejor > average_precision_at_k({"a", "c"}, ["a", "b", "c"], 3)
+
+
+def test_evaluate_no_cambio_sus_claves_viejas():
+    """Las metricas nuevas se agregaron como claves NUEVAS: nada de lo que
+    evaluate() ya devolvia puede haber cambiado de nombre."""
+    import inspect
+
+    from src.evaluation import evaluator
+
+    fuente = inspect.getsource(evaluator.evaluate)
+    for clave in ['"rmse"', '"mae"', 'f"ndcg@{k}"', 'f"recall@{k}"',
+                  'f"hitrate@{k}_cold"', 'f"hitrate@{k}_warm"',
+                  '"_ndcg_por_usuario"', '"_recall_por_usuario"']:
+        assert clave in fuente, f"desaparecio la clave {clave} de evaluate()"

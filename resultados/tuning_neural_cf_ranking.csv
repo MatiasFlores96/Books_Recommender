@@ -1,0 +1,5 @@
+modelo,parametro,valor,ndcg@10,mejora
+neural_cf_ranking,(config actual),-,0.3692910380734189,0.0
+neural_cf_ranking,epochs,3,0.35563501809629394,-0.013656019977124956
+neural_cf_ranking,epochs,10,0.36464904898718553,-0.004641989086233367
+neural_cf_ranking,l2,0.001,0.33829669303272575,-0.03099434504069315

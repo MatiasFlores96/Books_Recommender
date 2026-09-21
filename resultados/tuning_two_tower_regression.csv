@@ -1,0 +1,5 @@
+modelo,parametro,valor,rmse,mejora
+two_tower_regression,(config actual),-,1.8286218702978563,0.0
+two_tower_regression,epochs,5,1.9184274798657117,-0.08980560956785544
+two_tower_regression,epochs,20,1.8557253457980476,-0.02710347550019132
+two_tower_regression,l2,0.01,1.8289332430007,-0.0003113727028436486

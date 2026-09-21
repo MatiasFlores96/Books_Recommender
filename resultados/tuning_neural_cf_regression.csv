@@ -1,0 +1,6 @@
+modelo,parametro,valor,rmse,mejora
+neural_cf_regression,(config actual),-,1.8502909216797474,0.0
+neural_cf_regression,epochs,10,1.8533550739078692,-0.0030641522281218414
+neural_cf_regression,epochs,30,1.8526474514893918,-0.002356529809644403
+neural_cf_regression,l2,0.001,1.8577992424498295,-0.007508320770082122
+neural_cf_regression,l2,0.1,1.9332713259639032,-0.08298040428415576

@@ -13,7 +13,16 @@ import hashlib
 import numpy as np
 import pandas as pd
 
-from src.evaluation.metrics import mae, ndcg_at_k, recall_at_k, rmse
+from src.evaluation.metrics import (
+    average_precision_at_k,
+    hit_rate_at_k,
+    mae,
+    mrr,
+    ndcg_at_k,
+    precision_at_k,
+    recall_at_k,
+    rmse,
+)
 
 K = 10
 N_NEGATIVOS = 100
@@ -72,6 +81,12 @@ def evaluate(
 
     # -- ranking (positivos del usuario + negativos sampleados) --
     ndcgs, recalls = [], []
+    # 2026-09-14: metricas de ranking adicionales. Se agregan ACA y no en un
+    # script aparte para no tener dos implementaciones del mismo protocolo de
+    # candidatos (ver docstring de metrics.py). Son claves nuevas: nada de lo
+    # que ya devolvia evaluate() cambia.
+    precisions, hits, rrs, aps = [], [], [], []
+    aciertos_por_item: list = []
     hits_cold, hits_warm = [], []
     for id_lector, grupo in test.groupby("id_lector"):
         # RNG POR USUARIO, derivado de (seed, id_lector) con un hash estable.
@@ -112,18 +127,33 @@ def evaluate(
         rng.shuffle(candidatos)
 
         ranking = model.rank_topk(id_lector, candidatos, k=len(candidatos))
+        relevantes = set(positivos)
         ndcgs.append(ndcg_at_k(positivos, ranking, k))
-        recalls.append(recall_at_k(set(positivos), ranking, k))
+        recalls.append(recall_at_k(relevantes, ranking, k))
+        precisions.append(precision_at_k(relevantes, ranking, k))
+        hits.append(hit_rate_at_k(relevantes, ranking, k))
+        rrs.append(mrr(relevantes, ranking))
+        aps.append(average_precision_at_k(relevantes, ranking, k))
 
         if train_libros is not None:
             top_k_set = set(ranking[:k])
+            # detalle por (lector, item): habilita segmentar los aciertos por
+            # cualquier atributo del item sin re-implementar la construccion de
+            # candidatos, que es de donde salen los sesgos. Clave nueva: nada de
+            # lo que evaluate() ya devolvia cambia. (2026-09-17)
             for item in positivos:
                 hit = item in top_k_set
+                aciertos_por_item.append((id_lector, item, hit))
                 (hits_cold if item not in train_libros else hits_warm).append(hit)
 
     resultado[f"ndcg@{k}"] = float(np.mean(ndcgs))
     resultado[f"recall@{k}"] = float(np.mean(recalls))
+    resultado[f"precision@{k}"] = float(np.mean(precisions))
+    resultado[f"hitrate@{k}"] = float(np.mean(hits))
+    resultado[f"map@{k}"] = float(np.mean(aps))
+    resultado["mrr"] = float(np.mean(rrs))
     # detalle por usuario, para el test de Wilcoxon (plan, seccion 6.3)
+    resultado["_aciertos_por_item"] = aciertos_por_item
     resultado["_ndcg_por_usuario"] = ndcgs
     resultado["_recall_por_usuario"] = recalls
 

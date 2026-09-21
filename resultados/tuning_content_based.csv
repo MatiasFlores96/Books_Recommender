@@ -1,0 +1,4 @@
+modelo,parametro,valor,ndcg@10,mejora
+content_based,(config actual),-,0.12201042268658391,0.0
+content_based,content_source,ambos,0.11506972303750455,-0.006940699649079354
+content_based,content_source,criticas_con_fallback,0.0994021099513761,-0.022608312735207803
