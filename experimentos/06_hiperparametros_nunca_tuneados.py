@@ -23,6 +23,14 @@ barrido (mismo criterio que 03_tuning.py) y confirmacion con 3 seeds de lo que
 supere el ruido de ~0.003. Sobre train_tune_comun -> validation_comun,
 criticas_variant="tune". `test` NO se toca.
 
+AVISO (2026-09-21): en la corrida que produjo `tuning_tt_nunca_tuneados.csv`,
+los ejes `l2` y `learning_rate` fueron NO-OPS -- el l2 no entraba en la perdida
+(TwoTower.compute_loss) y el optimizador ignoraba learning_rate sin
+lr_schedule. Sus filas miden ruido entre corridas, no esos parametros. Ambos
+bugs estan corregidos y los dos ejes se re-midieron en
+experimentos/20_revision_de_modelos.py (l2=1e-5 gana 3/3; learning_rate ya
+estaba en su optimo). El resto de los ejes de este script es valido.
+
 Uso:  python -u experimentos/06_hiperparametros_nunca_tuneados.py
 """
 

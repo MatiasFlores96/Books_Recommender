@@ -6,10 +6,17 @@ Split principal: train<=2024 / test=2025 (holdout congelado, `interacciones_test
 Decision de diseno (ver resultados.md, entrada 2026-09-01, "Bug critico:
 interacciones ya no es automaticamente train"): el refresh del 2026-08-31
 dejo 20.636 filas con fecha 2025/2026 mezcladas en la tabla `interacciones`
-(re-scrape de historiales completos de lectores). Se EXCLUYEN de todo --
-ni train ni test -- en vez de poolearlas con `interacciones_test`, para no
-arriesgar duplicar informacion si coinciden con filas que ya estan en el
-holdout congelado, y para preservar el split ya usado en el EDA (Cap. 3).
+(20.794 con los datos finales: 12.944 de 2025 y 7.850 de 2026)
+(re-scrape de historiales completos de lectores). Se EXCLUYEN de train y de
+test -- en vez de poolearlas con `interacciones_test` -- para no arriesgar
+duplicar informacion si coinciden con filas que ya estan en el holdout
+congelado, y para preservar el split ya usado en el EDA (Cap. 3).
+
+Excepcion: SI cuentan para definir el universo de candidatos, porque
+`preprocessing.build_universe()` usa la tabla `interacciones` completa. Por eso
+los 2.819 libros del universo sin historia en train son exactamente los que
+alguien leyo despues del corte (ver resultados.md, 2026-09-09, hallazgo 4:
+no infla resultados, pero hay que enunciarlo en el protocolo).
 
 Splits de robustez (plan, seccion 6.3.4): distintas ventanas sobre la misma
 tabla train (ej. train<=2022/test 2023-24, train<=2023/test 2024) -- se
@@ -145,7 +152,10 @@ def construir_splits_comunes(verificar: bool = False) -> None:
                 print(f"    FALTA {destino.name}")
                 continue
             actual = pd.read_parquet(destino).reset_index(drop=True)
-            igual = len(actual) == len(filtrado) and actual["id_libro"].equals(filtrado["id_libro"])
+            # Todas las columnas y dtypes, no solo id_libro: comparar solo el
+            # libro no detecta un id_lector distinto (un split seudonimizado
+            # contra otro que no lo esta) ni un rating o una fecha cambiados.
+            igual = actual.equals(filtrado)
             print(f"    {'coincide con el archivo existente' if igual else '*** NO COINCIDE ***'}")
         else:
             filtrado.to_parquet(destino, index=False)

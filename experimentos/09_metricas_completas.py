@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from src.config_final import MODELOS_TABLA_MAESTRA, cargar_datos, crear_modelo
+from src.config_final import MODELOS_TABLA_MAESTRA, cargar_datos, crear_modelo, dir_resultados
 from src.evaluation.evaluator import evaluate
 from src.evaluation.metrics import (
     cobertura_catalogo,
@@ -55,7 +55,18 @@ from src.models.two_tower import load_content
 
 KS = [5, 10, 20]
 K_FULL = 10
-SALIDA = Path(__file__).resolve().parents[1] / "resultados"
+SALIDA = dir_resultados()
+# --modelos (2026-09-21): corre solo esas filas y escribe *_parcial.csv, que
+# 22_fusionar_parciales.py fusiona en la tabla completa. Nunca pisa la completa.
+SOLO: list[str] | None = None
+
+
+def _modelos() -> list[str]:
+    return [c for c in MODELOS_TABLA_MAESTRA if not SOLO or c in SOLO]
+
+
+def _csv(base: str) -> str:
+    return f"{base}_parcial.csv" if SOLO else f"{base}.csv"
 
 ETIQUETAS = {
     "popularity": "Popularidad",
@@ -78,7 +89,7 @@ def protocolo_a(train, test, universo, seeds):
     print("\n" + "=" * 78)
     print("PROTOCOLO A -- 100 negativos sampleados, k en " + str(KS) + "\n", flush=True)
     filas = []
-    for clave in MODELOS_TABLA_MAESTRA:
+    for clave in _modelos():
         t0 = time.time()
         acumulado = []
         modelo = None
@@ -112,7 +123,7 @@ def protocolo_a(train, test, universo, seeds):
             ),
             flush=True,
         )
-        pd.DataFrame(filas).to_csv(SALIDA / "metricas_completas_sampleado.csv", index=False)
+        pd.DataFrame(filas).to_csv(SALIDA / _csv("metricas_completas_sampleado"), index=False)
     return pd.DataFrame(filas)
 
 
@@ -161,7 +172,7 @@ def protocolo_b(train, test, universo, seed):
     rec_primitivo = top_k_full(primitivo, usuarios, universo_arr, historial, K_FULL)
 
     filas = []
-    for clave in MODELOS_TABLA_MAESTRA:
+    for clave in _modelos():
         t0 = time.time()
         print("  [{}]".format(ETIQUETAS[clave]), flush=True)
         modelo = crear_modelo(clave, seed=seed)
@@ -195,7 +206,7 @@ def protocolo_b(train, test, universo, seed):
             ),
             flush=True,
         )
-        pd.DataFrame(filas).to_csv(SALIDA / "metricas_completas_full.csv", index=False)
+        pd.DataFrame(filas).to_csv(SALIDA / _csv("metricas_completas_full"), index=False)
     return pd.DataFrame(filas)
 
 
@@ -233,5 +244,8 @@ if __name__ == "__main__":
     # tabla maestra en vez de convivir con ella con otro numero de seeds,
     # que era lo que hacia parecer que habia tres tablas distintas.
     ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--modelos", nargs="+", choices=MODELOS_TABLA_MAESTRA,
+                    help="correr solo estas filas (escribe *_parcial.csv)")
     args = ap.parse_args()
+    SOLO = args.modelos
     main(args.protocolo, args.seeds)

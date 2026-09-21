@@ -3016,7 +3016,9 @@ los `.log`. Hoy la tabla se regenera con
   nombre, ciudad y fecha de nacimiento; `id_lector` reemplazado por `L<n>`
   con mapa aparte no publicable. De paso apareció que 1.218 lectores solo
   existían en `criticas` y quedaban sin mapear -- corregido, y el script es
-  idempotente.
+  idempotente. *[CORREGIDO 2026-09-21: eran 1.218 críticas de 733 lectores,
+  y el parche les dio un seudónimo por fila. Ver "Revisión de integridad de
+  datos y reproducibilidad", 2026-09-21.]*
 - Higiene: `.gitignore` (de 82 `.log` sueltos a 11 entradas), scraping a
   `scraping/`, y `README.md` con las decisiones metodológicas.
 
@@ -3349,7 +3351,7 @@ cuando lo es.
 Encontrado al construir las representaciones nuevas de críticas.
 `embeddings_criticas_por_critica_index.parquet` se generó el 2026-09-09 01:21;
 la seudonimización corrió el 2026-09-10. El índice guarda los `id_lector`
-**viejos** (nombres de usuario tipo `monalisa-1`) mientras el resto del pipeline
+**viejos** (los nombres de usuario reales) mientras el resto del pipeline
 ya usa `L<n>`. Intersección con `train.parquet`: **0 lectores**.
 
 **Qué NO afecta.** Ningún número reportado. Los agregados
@@ -3518,7 +3520,7 @@ tanda: como `autor` mejora +68% los ítems fríos de autor conocido pero empeora
 −0.047 los de autor no visto, apagar el categórico durante el entrenamiento
 debería forzar una vía de respaldo por contenido. No ocurre — y el cold-start
 **cae monótonamente** con la intensidad del dropout: 0.1650 (sin) → 0.1590
-(0.1) → 0.1501 (0.3) → 0.1416 (0.5). El dropout no construye respaldo, quita
+(0.1) → 0.1501 (0.3) → 0.1416 (0.5). **[SUPERADO 2026-09-21: esta secuencia mezcla la base del experimento 05 con la primera corrida del 06, hecha sin `editorial`. Con la config final y una sola corrida (seed 42) es 0.1689 → 0.1616 → 0.1518 → 0.1420: sigue monótona decreciente, la conclusión no cambia.]** El dropout no construye respaldo, quita
 señal. El costo del `autor` en el segmento de autor desconocido queda como una
 propiedad a reportar, no como algo que este mecanismo pueda corregir.
 
@@ -4603,3 +4605,561 @@ neutras", pero también sin el proxy de popularidad. No se corre por ahora:
 `anio_edicion`, la portada y la ponderación por rating quedaron todas fuera de
 alcance por la misma razón —el trabajo experimental está cerrado— y esta tiene
 el mismo perfil.
+
+
+---
+
+## Revisión de corrección del código (2026-09-21)
+
+Tercera auditoría. Las dos anteriores miraron protocolo (splits, fugas,
+semillas) y reproducibilidad (scripts, cachés, README). Esta miró **la
+corrección del código modificado en la última semana**, que había pasado solo
+por smoke tests.
+
+**Verificado sin problemas:** construcción de los embeddings de ítems fríos
+(reciben ceros en el lugar del ID, que es exactamente lo que el modelo vio en
+el 30% de filas apagadas por `cs_drop`; los categóricos se conservan y el
+índice 0 se anula); ninguna función pública de `src/` quedó sin uso; el commit
+está subido y sincronizado.
+
+### Hallazgo 1 — ningún modelo personalizado tiene fallback para lectores desconocidos
+
+CF, Neural CF, item-kNN y Two-Tower devuelven `candidatos[:k]` ante un lector
+que no vieron en entrenamiento: el orden de entrada, que el evaluador baraja.
+**Es un ranking al azar.** El router lo hereda de sus dos componentes.
+
+Es una decisión deliberada (el docstring de CF lo dice: "ninguna preferencia
+posible"), pero explica dos resultados que se venían reportando sin su causa:
+
+1. **CF, Two-Tower y router dan el mismo NDCG exacto (0.1602) en lectores sin
+   historial**: devuelven literalmente la misma lista aleatoria.
+2. **Popularidad gana la tabla de validación**: el 36,5% de los lectores de esa
+   partición recibe un orden aleatorio de todos los demás modelos.
+
+**No afecta las decisiones de configuración.** Para una semilla dada, el orden
+barajado depende solo de (semilla, lector), así que esos lectores aportan
+exactamente el mismo valor a toda configuración comparada: diluyen por igual la
+señal y el ruido entre configuraciones, y el cociente entre ambos —que es lo que
+decide la adopción— se conserva. Sí implica que las diferencias medidas en
+validación subestiman en ~1/3 el efecto sobre los lectores con historial.
+
+**La alternativa estándar** es un fallback por popularidad. Cambiaría todas las
+tablas (en test, ~+0.008 de NDCG para cada modelo personalizado por los 14
+lectores fríos; en validación, bastante más) y la discusión del cold-start de
+lector. Queda como decisión pendiente, documentada en un test que habrá que
+modificar si se cambia.
+
+### Hallazgo 2 — todo el código nuevo de la semana estaba sin test
+
+Incluido **el router, que es el aporte central de la tesis y no tenía ni un
+test**. Se agregaron siete:
+
+| Test | Qué fija |
+|---|---|
+| umbral alto = Two-Tower, umbral negativo = CF | el router es un continuo entre sus componentes |
+| el router conmuta por popularidad en train | cada libro usa el percentil del modelo de su segmento |
+| el router pide sus componentes a config_final | el bug del `epochs=5` hardcodeado |
+| los `*_comun` son el filtro por embedding | la función que no existía |
+| `_verificar_pares` falla si casi no matchea | el índice de críticas pre-seudonimización |
+| el categórico desconocido aporta un vector nulo | columna por columna, tras el refactor a `cat_sizes` |
+| el lector desconocido recibe el orden de entrada | documenta la decisión del hallazgo 1 |
+
+### Hallazgo 3 — un test mal diseñado pasa igual con código roto
+
+La primera versión del test de conmutación **falló sobre un router correcto**.
+Resuelto a mano: el router asignaba bien el percentil del Two-Tower al libro
+tibio, pero ese libro quedaba último igual, porque los otros dos sacaban el
+percentil máximo — y habría quedado último también si el router hubiera usado
+CF. **El test no discriminaba entre el comportamiento correcto y el roto.**
+
+Se rediseñó para que sí discrimine, y a partir de eso se verificaron los cinco
+tests que fijan comportamiento por **prueba de mutación**: se rompe el código a
+propósito y se confirma que el test falla.
+
+| Mutación introducida | ¿La detecta su test? |
+|---|---|
+| conmutación del router invertida | sí |
+| CF construido a mano en el router | sí |
+| sin anular el categórico desconocido | sí |
+| sin la guarda de pares desalineados | sí |
+| fallback de lector modificado | sí |
+
+El código se restauró después de cada mutación (verificado: `git diff` sobre
+`src/` vacío). **Suite: 23 tests.**
+
+**Lección de procedimiento:** que un test pase no prueba nada sobre su utilidad.
+Hay que verlo fallar sobre el código roto al menos una vez.
+
+---
+
+## Revisión de integridad de datos y reproducibilidad (2026-09-21)
+
+Cuarta auditoría. Miró lo que las anteriores daban por supuesto: que la cadena
+`data.db` → `data/processed` produce exactamente los archivos sobre los que
+corrieron los resultados, que la seudonimización es consistente y que el
+repositorio no expone datos personales.
+
+**Prueba de punta a punta:** se corrió la cadena completa desde `data.db` y
+`data_test.db` en un directorio temporal (preprocessing → splitting →
+anonimizar → comunes) y se comparó archivo por archivo contra `data/processed`.
+Resultado final, con los arreglos de abajo: **14 de 15 archivos idénticos**
+(los ocho splits, universo, lectores, libros, interacciones e
+interacciones_test) y el mapa asigna **el mismo seudónimo a 11.345 de 11.345
+lectores**. La única diferencia está en el `id_lector` de 1.217 críticas de
+autores que no están en ninguna tabla de interacciones, y ningún modelo las usa.
+
+### Hallazgo 1 — la cadena desde cero no reproducía los seudónimos publicados
+
+El mapa con el que corrió todo es una permutación con semilla 42 sobre los
+lectores **en el orden de la tabla de `data.db`** (reconstruido: coinciden
+11.345 de 11.345). Después, el parche de los huérfanos les dio a las 1.218
+críticas de autores ausentes de `lectores` **un seudónimo por fila**
+(L11345–L12562), registrado en el mapa como `(solo en criticas)`.
+
+El código ya no hacía eso: ordenaba alfabéticamente la unión de todas las
+tablas. Corrido desde cero, asignaba el mismo seudónimo a **0 de 11.345
+lectores**.
+
+Importa porque el evaluador deriva los negativos de cada lector de un hash de
+su id. Medido con la misma semilla (42, protocolo muestreado), **cambiar solo
+los seudónimos mueve el NDCG@10: Popularidad +0,0064, CF −0,0031**. No cambia
+ninguna conclusión: equivale a sortear otra muestra de negativos, que es lo que
+ya varía entre semillas, y todas las comparaciones son pareadas sobre los
+mismos candidatos. Pero los dígitos publicados no se podían regenerar sin el
+mapa, que no se versiona.
+
+**Arreglo:** `anonimizar` usa el orden original. Primero van los lectores, en el
+orden de la tabla; después, ordenados, los 733 autores huérfanos, con un
+seudónimo por autor. Verificado con la prueba de punta a punta de arriba.
+
+Corrige además dos afirmaciones:
+- "1.218 lectores solo existían en `criticas`": son **1.218 críticas de 733
+  lectores**. Por el parche por fila, `criticas.parquet` cuenta 12.418 autores
+  distintos contra 11.933 reales.
+- El comentario del evaluador decía que la evaluación era "invariante al orden y
+  al renombrado". Es invariante al orden de las filas, **no al renombrado**.
+
+### Hallazgo 2 — `anonimizar` no detectaba un estado mixto
+
+Si se re-corre `preprocessing` después de seudonimizar, las tablas base
+recuperan los nombres de usuario y los splits siguen en L<n>. `anonimizar`
+armaba un mapa nuevo sobre la unión: la misma persona quedaba con dos
+seudónimos, los joins se rompían en silencio y el mapa original se
+sobreescribía. **Ahora falla** y pide regenerar la cadena desde el principio.
+
+### Hallazgo 3 — el perfil de lector por críticas podía entrenar con ceros sin avisar
+
+`load_user_criticas_profile` le da un vector cero al lector sin perfil. Si el
+caché se construye antes de seudonimizar, no matchea ningún lector y la torre
+entrena con ceros. El resultado se parecería a un empate con la base, que es
+justo lo que se reportó para esa variante (0,3900 contra 0,3922).
+
+**Verificado que no pasó:** el caché está 100% en L<n>, es posterior a la
+seudonimización (09-14 contra 09-10) y cubre el 96,6% (train) y el 95,9%
+(train_tune) de los lectores. Se agregó la misma guarda que
+`_verificar_pares`: falla si la cobertura baja del 50%.
+
+### Hallazgo 4 — el README tenía la cadena en un orden que no corre desde cero
+
+`splitting --comunes` figuraba antes de los embeddings, pero lee
+`embeddings_resumen_index.parquet`, así que desde cero fallaba. Además,
+`anonimizar` tiene que ir antes de los embeddings, porque el perfil de lector
+se indexa por `id_lector`. Orden corregido: datos → seudonimización →
+embeddings → protocolo común → experimentos. También faltaban las etapas
+`resumen-512` y `sentimiento` y los scripts 18 y 19.
+
+### Hallazgo 5 — un nombre de usuario real en archivos versionados
+
+Un nombre de usuario usado como "ejemplo" de formato de id en esta bitácora y
+en un comentario y un test nuevos **es un usuario real del dataset**. Se reemplazó
+por ids ficticios, verificados como inexistentes en los datos. Sigue en el
+historial de git (commit `f5d00cf`). El repositorio es privado; si alguna vez
+se hace público, hay que reescribir ese historial o publicar desde un
+repositorio limpio.
+
+Barrido completo de los archivos versionados contra los 12.078 ids crudos: no
+queda ninguno. Hay dos coincidencias benignas en
+`notebooks/criticas_sentimiento_sample.csv`: un `id_libro` que coincide con un
+nombre de usuario, y una crítica pública que menciona a otro usuario en el
+texto. Ese CSV no tiene `id_lector`, pero sí 5.000 textos completos de
+críticas del sitio. Antes de una publicación, conviene sacarlo del repo.
+
+### Verificado sin problemas
+
+- Los cuatro `*_comun` son idénticos, columna por columna y dtype por dtype, al
+  filtro por embedding de su split base. La verificación de
+  `splitting --comunes --verificar` comparaba solo `id_libro`; ahora compara
+  todo.
+- El índice de `embeddings_resumen` es exactamente `libros` con resumen, en el
+  mismo orden.
+- `lectores.parquet` no tiene nombre, ciudad ni fecha de nacimiento. Conserva
+  el `genero` del lector por decisión documentada (valor descriptivo para el
+  Cap. 3), aunque hoy ningún código lo usa.
+- Ningún CSV versionado tiene columna `id_lector`.
+- El hallazgo del universo definido con filas posteriores a 2024 ya estaba
+  registrado (2026-09-09, hallazgo 4). Se midió además que, de los 2.819 libros
+  del universo sin historia en train, 2.510 son positivos de test de alguien y
+  309 no aparecen en test. En validación, esos mismos 2.819 son libros "del
+  futuro" (5,8% del pool de negativos); CF y Popularidad los mandan al fondo,
+  mientras que para el Two-Tower son distractores fríos. Si sesga algo, es en
+  contra del modelo propuesto.
+
+### Menores
+
+- 61 filas de `interacciones` (0,013%) tienen fecha relativa del re-scrape
+  ("hace 3 meses") o texto basura y se descartan. El docstring decía "la fila".
+- El 20.636 de `splitting.py` es del refresh del 08-31; con los datos finales
+  son 20.794 (12.944 de 2025 y 7.850 de 2026).
+- Docstrings desactualizados: el esquema de `loader.py`, "críticas todavía no
+  existe" y el universo "~48.067" (es 48.868).
+
+### Pendiente de decisión (Matt)
+
+1. Regenerar `criticas.parquet` y el mapa con la versión reproducible (733
+   seudónimos por autor en vez de 1.218 por fila). No cambia ningún resultado y
+   deja `data/processed` idéntico a lo que produce la cadena.
+2. `genero` del lector: usarlo en el Cap. 3 o eliminarlo (minimización de
+   datos, Ley 25.326, art. 4).
+3. El docstring de `anonimizar` dice que se publican las tablas seudonimizadas,
+   pero `data/processed/` está en `.gitignore`. Hay que decidir si se publican
+   (por ejemplo, en Zenodo) o corregir la afirmación.
+
+**Suite: 26 tests** (3 nuevos; los dos que fijan guardas se verificaron por
+mutación).
+
+---
+
+## Revisión de la implementación de los modelos (2026-09-21)
+
+Pedido de Matt: revisar si los modelos están bien implementados. Se leyó el
+código de cada modelo contra su formulación de referencia y, donde había una
+respuesta conocida, se verificó numéricamente.
+
+### Verificado correcto
+
+- **Popularidad:** promedio bayesiano estándar. Un libro sin valoraciones
+  recibe el prior (la media global).
+- **CF clásico:** `implicit` 0.7 espera la matriz lector×libro y eso recibe (la
+  orientación invertida es el error más común con esa librería). Para ids
+  desconocidos, el SVD sesgado de `surprise` predice la media global más los
+  sesgos conocidos; verificado numéricamente.
+- **Item-kNN:** coseno con shrink, poda top-k por ítem, sin diagonal y score
+  `S · r_u`: la formulación de Dacrema et al. (2019).
+- **Neural CF:** NeuMF (GMF + MLP) de He et al. (2017), logits con
+  `from_logits=True`, semillas fijadas.
+- **Two-Tower:**
+  - Las torres están bien armadas. `cs_drop` anula el id por fila sin
+    reescalar, que es exactamente lo que ve un ítem frío en inferencia.
+  - El camino de los ítems fríos es coherente con el entrenamiento, y los
+    categóricos desconocidos aportan un vector nulo.
+  - La pérdida es BPR: la suma de log(1+e^−(s⁺−s⁻)) sobre los pares, dividida
+    por el largo de la lista (verificado a mano).
+  - `HardNegativeMining` funciona bien, así que el eje correspondiente del 06
+    es válido.
+- **Router:** conmuta por popularidad en train, sin fuga. Los percentiles salen
+  del ranking completo de cada submodelo, y la fusión es un control válido.
+- **Métricas:**
+  - NDCG graduado (ganancia lineal = rating), recall, hit, MRR y MAP.
+  - Cobertura, Gini, novedad, diversidad y serendipia (Ge et al., 2010).
+  - Catálogo completo: los candidatos son el universo menos lo ya leído.
+- **Estadística:** Wilcoxon pareado por usuario (el mismo orden de lectores en
+  ambos modelos, vía `groupby`) y bootstrap pareado remuestreando lectores.
+
+### Hallazgo 1 — el `l2` del Two-Tower nunca tuvo efecto
+
+`TwoTower.compute_loss` sobrescribe el de Keras y devolvía solo la pérdida
+principal. En Keras 3, el que suma los términos de regularización
+(`self.losses`) es el `compute_loss` base. **Verificado:** con `l2=10`, los
+pesos quedan bit a bit idénticos a los de `l2=0`, en ranking y en regresión.
+
+- El `l2=0.001` "tuneado" del Two-Tower de regresión fue una elección entre
+  valores sin efecto; su propio comentario decía "ruido y mezclado por seed".
+  La config pasa a `l2=0.0`, que es lo que efectivamente corrió, así que su
+  fila de la tabla se reproduce igual.
+- El eje `l2` del experimento 06 no probó nada.
+- La config final de ranking usa `l2=0`: **la tabla principal no cambia.**
+
+### Hallazgo 2 — el `learning_rate` del Two-Tower se ignoraba
+
+Sin `lr_schedule`, el optimizador era el string `"adam"`, que usa la tasa por
+defecto (1e-3). El eje `learning_rate` del 06 entrenó tres veces con esa tasa.
+Sus tres valores (0,4209, 0,4200 y 0,4228 contra 0,4203 de la base) son en
+realidad una medición del ruido entre corridas. Arreglado; con el default
+(1e-3) el comportamiento es idéntico.
+
+### Hallazgo 3 — `RemoveAccidentalHits` de keras_rs 0.2.1 no hace nada
+
+La capa tenía que descartar el negativo sampleado que coincide con el positivo
+de su fila. Tiene dos bugs de la librería:
+
+- Su constante `SMALLEST_FLOAT` vale **+1,2e-40**: suma ±1e-40 a los logits en
+  vez de hundirlos.
+- `ops.take` sin `axis` compara cada fila contra el positivo de la **primera**
+  fila del batch.
+
+Verificado con un batch de juguete: el choque real no se marca y sí se marcan
+celdas ajenas. Se quitó la llamada, así que el entrenamiento queda bit a bit
+igual al que produjo los resultados. Lo que no se descarta es despreciable:
+**88 de 3.658.320 pares (0,0024%)** en train_comun con seed 42. Como
+referencia, el 0,73% de los negativos son OTRO libro leído por el mismo lector,
+y eso no lo descarta ninguna implementación estándar.
+
+### Hallazgo 4 — content-based rankeaba por rating predicho
+
+Para ordenar usaba el promedio de los ratings del lector ponderado por
+similitud y **normalizado**, es decir, una predicción de rating. La
+normalización descarta *cuánto* se parece el candidato al historial y deja solo
+"qué nota tienen los parecidos". Rankear por rating predicho rinde mal en top-N
+(Cremonesi, Koren y Turrin, 2010). Además es inconsistente con item-kNN del
+mismo repo, que rankea con la suma sin normalizar.
+
+Contra la referencia de azar sobre el mismo protocolo (test: NDCG 0,1170,
+hit frío 0,0589, hit cálido 0,0621), la versión publicada quedaba apenas
+arriba (0,1402, 0,0683 y 0,0667). Con similitud al perfil del lector (el
+centroide de sus libros ponderado por rating), que es el content-based
+estándar, y seed 42:
+
+| Scoring | NDCG@10 validación | NDCG@10 test |
+|---|---|---|
+| promedio normalizado (publicado) | 0,1220 | 0,1402 |
+| similitud al perfil | 0,1705 | 0,2025 |
+| suma sin normalizar | 0,1705 | 0,2025 |
+| centrado en la media | 0,1384 | 0,1597 |
+
+Sigue último en ambas tablas, así que no cambia ningún orden ni conclusión.
+Queda como opción `ranking="perfil"`, con el default en lo publicado hasta
+decidir si se adopta. `predict_rating` (RMSE) no cambia: para predecir rating,
+el promedio normalizado es lo correcto.
+
+### Hallazgo 5 — el `alpha` de ALS nunca estuvo en la grilla
+
+En `implicit` 0.7, `alpha` escala la confianza (`Cui = alpha · rating`). Quedó
+en 1: un rating 1 pesa lo mismo que un par no observado. Además,
+`als_factors=10` era el **borde inferior** de lo probado. CF es la baseline más
+fuerte, así que si estaba subtuneada, la ventaja de H1 está inflada. Queda como
+parámetro `als_alpha`, con default 1.0 (lo publicado). **Resultado (abajo): no
+lo estaba.**
+
+### Menores
+
+- **Negativos fijos:** Neural CF y el Two-Tower sortean los negativos una vez y
+  los reusan en todas las épocas. He et al. los re-sortean por época.
+- **Híbrido:** está fuera de la tabla y hereda el scoring por rating predicho.
+- **Protocolo B:** no baraja los candidatos. Solo afecta el orden de respaldo
+  de los 14 lectores sin historial, y es igual para CF, Two-Tower y router.
+- **Runner YAML (`src/experiment.py`):** la semilla llega al modelo pero no al
+  evaluador (los negativos siempre usan 42).
+- **Hit frío/cálido:** se promedia **por ítem positivo**, no por lector. Los
+  4.249 positivos fríos de test vienen de 549 lectores, pero los 20 con más
+  fríos aportan el 38%. El "123×" no corre riesgo (CF rankea los fríos al
+  fondo con cualquier ponderación), pero la tesis tiene que definir la métrica
+  así.
+- **Docstrings corregidos:** el fallback del SVD, y `crear_modelo`, que decía
+  que `criticas_variant` "se resuelve solo según el split" (lo pasa cada
+  script; con `resumen` es irrelevante).
+
+### Re-validación (experimento 20, validación, seed 42 en el barrido)
+
+**ALS — CF NO estaba subtuneada.** Se barrieron `alpha` ∈ {1, 3, 10, 30} ×
+`factors` ∈ {5, 10, 20}; la config final (alpha 1, factors 10) da NDCG@10
+0,4019.
+
+- `factors=5` empeora claramente (−0,011 a −0,021), así que el 10 no era un
+  borde sino el óptimo; `factors=20` empata.
+- `alpha=30` empeora (−0,011 a −0,021) y `alpha=10` apenas.
+- La mejor combinación (alpha 3, factors 20) da +0,0015, dentro del ruido.
+
+La ventaja del Two-Tower en H1 no está inflada por una baseline mal tuneada.
+
+**Two-Tower de ranking, ahora con `l2` y `learning_rate` aplicados de verdad.**
+La base reproduce exactamente el 0,4203 del experimento 06.
+
+| Config (seed 42) | NDCG@10 | hit frío | hit cálido |
+|---|---|---|---|
+| base (`l2=0`, lr 1e-3) | 0,4203 | 0,1689 | 0,2070 |
+| `l2=1e-5` | 0,4259 | 0,1564 | 0,2124 |
+| `l2=1e-4` | 0,4217 | 0,1284 | 0,2189 |
+| `l2=1e-3` | 0,3675 | 0,1027 | 0,2016 |
+| `learning_rate=3e-4` | 0,4071 | 0,1416 | 0,2097 |
+| `learning_rate=3e-3` | 0,4180 | 0,1744 | 0,2029 |
+| `learning_rate=1e-2` | 0,4122 | 0,1684 | 0,2027 |
+
+- **`learning_rate`:** el default (1e-3) ya era el óptimo. El parámetro se
+  ignoraba, pero no costó nada.
+- **`l2`:** cambia hit frío por hit cálido; cuanto más fuerte, más se pierde
+  en frío.
+- **`l2=1e-5` se confirma 3/3** (+0,0049, +0,0043, +0,0056; media +0,0049).
+  Promedio de 3 seeds: NDCG 0,4190 → 0,4239, hit frío 0,1694 → 0,1564 (−7,7%
+  relativo), hit cálido 0,2059 → 0,2124.
+- Por el protocolo corresponde **ADOPTARLO**, pero cambia la config del modelo
+  propuesto: hay que re-correr todas las filas del Two-Tower y del router.
+  Decisión de Matt.
+
+**Two-Tower de regresión — la config se sostiene.** RMSE en validación: base
+(`l2=0`) 1,8266; `1e-4` 1,8265; `1e-3` 1,9683; `1e-2` 2,3428. El `l2=0.001`
+que figuraba "tuneado" habría EMPEORADO la fila si se hubiera aplicado; lo que
+corrió en realidad (`l2=0`) era lo mejor.
+
+**Content-based — `ranking="perfil"` se confirma 3/3.** Mejora media +0,0493
+de NDCG@10 en validación (+0,0485, +0,0497 y +0,0498).
+
+| | NDCG@10 | recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|
+| validación, publicado (media de 3 seeds) | 0,1231 | 0,0953 | 0,0708 | 0,0685 |
+| validación, perfil (media de 3 seeds) | 0,1725 | 0,1392 | 0,0814 | 0,0951 |
+| test, publicado (seed 42) | 0,1402 | 0,1072 | 0,0683 | 0,0667 |
+| test, perfil (seed 42) | 0,2025 | 0,1608 | 0,0730 | 0,1031 |
+
+El RMSE no cambia (2,2388 en test), porque `predict_rating` es el mismo. Sigue
+último en ambas tablas y ningún orden se mueve.
+
+### Decisiones pendientes (Matt)
+
+1. **`l2=1e-5` en el Two-Tower de ranking.** El protocolo dice adoptar
+   (+0,0049, 3/3), pero cambia el modelo propuesto: hay que re-correr todas
+   las filas del Two-Tower y del router (01, 02, 09–15) y los gráficos. El
+   costo es −7,7% relativo de hit frío, que es el argumento del modelo.
+2. **`ranking="perfil"` en content-based.** El protocolo dice adoptar
+   (+0,0493, 3/3). Es barato: solo cambian las filas de content-based (01 en
+   test y validación, 09, 12, 13) y los gráficos.
+3. Si no se adopta alguno, hay que decirlo explícitamente en el Cap. 6, porque
+   el protocolo declarado dice que se adopta lo que gana 3/3.
+
+Nada de esto cambia una conclusión: el Two-Tower ya le ganaba a CF, y el cambio
+lo mejora; content-based sigue último. Lo que sí queda invalidado son tres
+afirmaciones sobre el tuning: "`l2` y `learning_rate` no superan el ruido"
+(experimento 06) y "`l2=0.001` elegido contra RMSE" (config de regresión).
+Ahora están medidas de verdad.
+
+**Suite: 29 tests** (3 nuevos: `l2` en la pérdida, en ranking y en regresión, y
+`learning_rate` aplicado; verificados por mutación).
+
+---
+
+## Variante candidata: resultados completos (2026-09-21) — DECIDIDO: se adoptan las dos (tabla v8, abajo)
+
+Se corrieron las dos configuraciones que ganaron 3/3 en validación en el
+experimento 20 (Two-Tower con `l2=1e-5`, content-based con `ranking="perfil"`)
+con `CONFIG_VARIANTE=candidata`. Salida en `resultados/candidata/`; lo
+publicado quedó intacto. Comparación: `experimentos/21_comparar_candidata.py`.
+
+**Método:** la adopción se decide en VALIDACIÓN, por la regla del protocolo, y
+las dos variantes ya la cumplen. Test muestra cuánto cambian las tablas; no
+decide si se adopta.
+
+### Tabla maestra — test (5 seeds)
+
+| Modelo | NDCG@10 | recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|
+| Content-based, publicado | 0,1391 | 0,1036 | 0,0666 | 0,0677 |
+| Content-based, candidata | **0,2017** | **0,1583** | 0,0720 | **0,1038** |
+| Two-Tower, publicado | 0,6080 | 0,4984 | 0,1995 | 0,2596 |
+| Two-Tower, candidata | **0,6149** | **0,5081** | 0,1800 | **0,2678** |
+| Router, publicado | 0,6177 | 0,5024 | 0,1549 | 0,2743 |
+| Router, candidata | 0,6179 | 0,5067 | 0,1382 | 0,2792 |
+
+### Tabla maestra — validación (3 seeds)
+
+| Modelo | publicado | candidata |
+|---|---|---|
+| Content-based | 0,1231 | 0,1725 |
+| Two-Tower | 0,4199 | 0,4239 |
+| Router | 0,4278 | 0,4285 |
+| Router − Two-Tower | +0,0079 | +0,0046 |
+
+El orden de los 9 modelos no cambia en ninguno de los dos splits, y el
+Spearman validación-test sigue en 0,750.
+
+### H1 (10 seeds, Wilcoxon por usuario) — se fortalece
+
+| | publicado | candidata |
+|---|---|---|
+| TT − CF, NDCG@10 | +0,0331 | **+0,0389** |
+| seeds con p<0,05 (NDCG) | 9/10 | **10/10** |
+| TT − CF, recall@10 | +0,0536 (10/10) | **+0,0605 (10/10)** |
+| hit frío TT / CF | 123× | 111× |
+
+### Router pareado (5 seeds) — deja de separarse del Two-Tower
+
+| | publicado | candidata |
+|---|---|---|
+| Router − CF, NDCG (seeds con p<0,05) | +0,0411 (5/5) | +0,0420 (5/5) |
+| Router − Two-Tower, NDCG | +0,0073 (1/5) | +0,0028 (0/5) |
+| Router − Two-Tower, recall | positivo | −0,0038 (0/5) |
+| Fusión (control) − CF | +0,0059 | +0,0108 |
+| Catálogo completo: Router vs Two-Tower | p=0,017 | p=0,105 |
+| Catálogo completo: Router vs CF | p=1,3e-05 | p=1,2e-05 |
+
+**Lectura:**
+
+- El `l2` mejora al Two-Tower en libros cálidos, que el router le deja a CF, y
+  lo empeora en fríos, que el router le delega. Por eso el router gana poco
+  con el cambio y la distancia con el Two-Tower se cierra.
+- La ventaja publicada del router sobre el Two-Tower ya era frágil (1/5 seeds).
+  Con la candidata, el router empata con el Two-Tower y sigue superando
+  claramente a CF.
+- La complementariedad por segmento se mantiene: CF sigue mejor en cálido y el
+  Two-Tower en frío.
+
+**Content-based:** mejora en todo y no cambia nada más. Sigue último.
+
+---
+
+## TABLA MAESTRA v8 (2026-09-21)
+
+**Decisión de Matt:** se adoptan las dos configuraciones que ganaron 3/3 en
+validación en el experimento 20. La regla del protocolo decide en validación;
+test solo dimensionó el cambio.
+
+- Two-Tower de ranking: `l2=1e-5`.
+- Content-based: `ranking="perfil"`.
+
+Las dos pasan a `CONFIG_FINAL`. La variante `previa` reproduce la v7, que queda
+archivada completa en `resultados/historico/v7/`. La comparación se regenera
+con `experimentos/21_comparar_candidata.py`.
+
+**Cómo se armó:** la v8 es la v7 con las filas de content-based, Two-Tower y
+router reemplazadas por la corrida de la config adoptada (`01 --modelos` y
+`22_fusionar_parciales.py`). Es válido porque las otras seis filas salen del
+mismo código y la misma config. El Two-Tower de regresión pasó a `l2=0.0`, que
+es exactamente lo que corrió.
+
+| Modelo | RMSE | NDCG@10 | Recall@10 | hit frío | hit cálido |
+|---|---|---|---|---|---|
+| Popularidad | 2.2363 | 0.4581 | 0.3298 | 0 | 0.2310 |
+| Content-based | 2.2388 | **0.2017** | **0.1583** | 0.0720 | 0.1038 |
+| Item-kNN | 2.2870 | 0.5533 | 0.4316 | 0.0017 | 0.2896 |
+| CF | 2.1950 | 0.5756 | 0.4496 | 0.0017 | 0.3005 |
+| NCF reg | 2.2407 | 0.4100 | 0.3001 | 0.0017 | 0.2103 |
+| NCF rank | (6.5364) | 0.5203 | 0.4147 | 0.0017 | 0.2760 |
+| TT reg | 2.2333 | 0.2903 | 0.2143 | 0.1131 | 0.1183 |
+| TT rank | (5.2470) | **0.6149** | **0.5081** | 0.1800 | 0.2678 |
+| ROUTER | 2.1950 | **0.6179** | 0.5067 | 0.1382 | 0.2792 |
+
+- **H1 (10 seeds):** +0,0389, con Wilcoxon por usuario significativo en 10/10
+  (NDCG y Recall); hit frío 111×.
+- **Router:** supera a CF en 5/5 (+0,0420). Frente al Two-Tower da +0,0028 y
+  es significativo en 0/5. Catálogo completo: contra el Two-Tower p=0,105,
+  contra CF p=1,2e-05.
+- Conmutar aporta 3,9× lo que aporta la fusión.
+- El orden de los 9 modelos no cambia y el Spearman validación-test es 0,750.
+
+**En curso (cadena en segundo plano):**
+
+- El 11 va primero: re-elige el umbral del router en validación. Si el óptimo
+  deja de ser 10, la cadena se frena.
+- Después siguen el 04, el 09 (solo las tres filas, luego fusión), el 12, el
+  13, el 15 y el 16.
+- Artifacts: tablas, H1, H2 y la comparación del router ya están en v8; el
+  resto queda marcado como v7 hasta que termine la cadena.
+
+**Tablas en Markdown (2026-09-21).**
+
+- Nuevo `informes/tablas_y_graficos.md`: el contenido del artifact corto, en v8 y editable a mano.
+- `16_graficos.py` ahora exporta cada figura también como SVG autocontenido en
+  `informes/figuras/`, con colores literales y fondo propio, así se ve igual en
+  GitHub.
+- Se corrigió la superposición de etiquetas en dos gráficos. En la curva de
+  cruce, CF y router terminan casi en el mismo valor. En la dispersión, los
+  modelos colaborativos tienen hit frío ≈0 y sus puntos caen juntos.
+- Las celdas "…" y las figuras se completan cuando termine la cadena v8.

@@ -12,11 +12,13 @@ tenga. Ver resultados.md, "PROTOCOLO COMUN". Los archivos `*_comun.parquet`
 los genera `src/data/splitting.py` + el filtro de `construir_splits_comunes()`.
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
 
 PROCESSED_DIR = Path(__file__).resolve().parent.parent / "data" / "processed"
+RESULTADOS_DIR = Path(__file__).resolve().parent.parent / "resultados"
 
 # Config final de cada modelo, elegida SIEMPRE en train_tune/validation,
 # nunca mirando test. La referencia de cada eleccion esta en resultados.md.
@@ -36,11 +38,19 @@ CONFIG_FINAL = {
     "cf_classic": {},
     # alias: misma clase, se tunea contra RMSE en vez de NDCG (ver 03_tuning)
     "cf_classic_rmse": {},
-    "content_based": {"content_source": "resumen"},
+    # ranking="perfil" ADOPTADO 2026-09-21 (tabla v8): rankea por similitud al
+    # perfil del lector en vez de por rating predicho. Validacion +0,0493, 3/3
+    # (experimento 20); test 0,1391 -> 0,2017. Ver resultados.md.
+    "content_based": {"content_source": "resumen", "ranking": "perfil"},
     "neural_cf_ranking": {"objetivo": "ranking", "l2": 0.0, "epochs": 5},
     "neural_cf_regression": {"objetivo": "regression", "l2": 0.01, "epochs": 20},
     "two_tower": {
         "content_source": "resumen",
+        # l2=1e-5 ADOPTADO 2026-09-21 (tabla v8). Hasta ese dia el l2 del
+        # Two-Tower no tenia efecto (bug de compute_loss); re-medido en el
+        # experimento 20: +0,0049 NDCG@10 en validacion, 3/3, a cambio de
+        # -7,7% relativo de hit frio. Test: 0,6080 -> 0,6149.
+        "l2": 1e-5,
         "use_genero": True,
         "use_autor": True,
         # use_editorial adoptado 2026-09-14: +0.0040 NDCG y +0.0072 Recall en
@@ -71,14 +81,17 @@ CONFIG_FINAL = {
         # hit_cold 0.0461 -> 0.1096 (2,4x) y RMSE practicamente igual
         # (1.8339 -> 1.8323) -- que es la metrica que esta variante optimiza.
         # Mejora el ranking sin pagar nada en su objetivo propio.
-        # l2 se deja en 0.001 (elegido contra RMSE): con categoricos, l2=0.0
-        # da +0.0016 NDCG y -0.0011 RMSE, ruido y mezclado por seed.
+        # l2 = 0.0: es lo que EFECTIVAMENTE corrio. Hasta el 2026-09-21 el l2
+        # del Two-Tower no tenia ningun efecto (TwoTower.compute_loss no sumaba
+        # los terminos de regularizacion), asi que el 0.001 "elegido contra
+        # RMSE" fue una eleccion entre valores que no hacian nada -- de ahi
+        # el "ruido y mezclado por seed". Con 0.0 esta fila se reproduce igual.
         "use_autor": True,
         "use_editorial": True,
         "cs_drop": 0.3,
         "emb_dim": 128,
         "epochs": 10,
-        "l2": 0.001,
+        "l2": 0.0,
     },
     "router": {"umbral": 10},
 }
@@ -102,16 +115,55 @@ def cargar_datos(split: str = "test", comun: bool = True):
     return entrenamiento, evaluacion, universo
 
 
+# VARIANTES de configuracion (2026-09-21). Con la variable de entorno
+# CONFIG_VARIANTE=<nombre>, crear_modelo aplica sus overrides encima de
+# CONFIG_FINAL -- tambien al Two-Tower interno del router, que se construye con
+# crear_modelo -- y dir_resultados() apunta a resultados/<nombre>/, asi que una
+# corrida de variante nunca pisa los CSV de la config final. Sin la variable,
+# nada cambia.
+#
+# Asi se midio la "candidata" antes de adoptarla (sus resultados son hoy la
+# tabla v8). "previa" reproduce la config de la tabla v7, archivada en
+# resultados/historico/v7/.
+VARIANTES = {
+    "previa": {
+        "two_tower": {"l2": 0.0},
+        "content_based": {"ranking": "rating"},
+    },
+}
+
+
+def variante_activa() -> str | None:
+    v = os.environ.get("CONFIG_VARIANTE") or None
+    if v is not None and v not in VARIANTES:
+        raise ValueError(f"CONFIG_VARIANTE={v!r} no existe; opciones: {sorted(VARIANTES)}")
+    return v
+
+
+def dir_resultados() -> Path:
+    """Donde escriben los experimentos: resultados/ o, con una variante
+    activa, resultados/<variante>/."""
+    v = variante_activa()
+    destino = RESULTADOS_DIR / v if v else RESULTADOS_DIR
+    destino.mkdir(parents=True, exist_ok=True)
+    return destino
+
+
 def crear_modelo(nombre: str, seed: int = 42, **overrides):
     """Instancia un modelo con su config final. `overrides` permite ablations
     sin duplicar el resto de la config (ej. crear_modelo("two_tower",
     use_autor=False) para medir el aporte del autor).
 
-    `criticas_variant` se resuelve solo segun el split: "tune" para elegir
-    hiperparametros con validation, "final" para test -- ver el fix de fuga
-    temporal en content_based.build_criticas_embeddings_cache.
+    `criticas_variant` NO se resuelve solo: lo tiene que pasar quien llama,
+    segun el split -- "tune" para elegir hiperparametros con validation,
+    "final" (el default de los modelos) para test. Los scripts de
+    experimentos lo hacen; ver el fix de fuga temporal en
+    content_based.build_criticas_embeddings_cache. Con `content_source=
+    "resumen"` (la config final de los tres modelos de contenido) no cambia
+    nada: el resumen no tiene componente temporal.
     """
-    cfg = {**CONFIG_FINAL[nombre], **overrides}
+    v = variante_activa()
+    cfg = {**CONFIG_FINAL[nombre], **(VARIANTES[v].get(nombre, {}) if v else {}), **overrides}
 
     if nombre == "popularity":
         from src.models.popularity import PopularityRecommender

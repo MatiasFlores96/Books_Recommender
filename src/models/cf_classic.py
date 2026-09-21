@@ -29,6 +29,7 @@ class CFClassicRecommender(BaseRecommender):
         als_factors: int = 10,
         als_iterations: int = 15,
         als_regularization: float = 0.05,
+        als_alpha: float = 1.0,
         seed: int = 42,
     ):
         """Defaults tuneados con `train_tune`/`validation` (2026-09-07, ver
@@ -43,6 +44,11 @@ class CFClassicRecommender(BaseRecommender):
         self.als_factors = als_factors
         self.als_iterations = als_iterations
         self.als_regularization = als_regularization
+        # als_alpha (2026-09-21): escala la confianza de ALS (implicit hace
+        # Cui = alpha * rating). Nunca estuvo en la grilla: con 1.0 un rating 1
+        # pesa lo mismo que un par no observado. El default conserva el
+        # comportamiento con el que se corrieron todas las tablas.
+        self.als_alpha = als_alpha
         self.seed = seed
         self.media_global = 0.0
 
@@ -72,14 +78,17 @@ class CFClassicRecommender(BaseRecommender):
             factors=self.als_factors,
             iterations=self.als_iterations,
             regularization=self.als_regularization,
+            alpha=self.als_alpha,
             random_state=self.seed,
         )
         self.als.fit(matriz)
 
     def predict_rating(self, id_lector: str, id_libro: str) -> float:
-        """`surprise` ya maneja lector/libro no vistos internamente (cae al
-        promedio global -- comportamiento nativo de la libreria, no hace
-        falta un fallback manual)."""
+        """`surprise` ya maneja lector/libro no vistos internamente, sin
+        fallback manual: el SVD sesgado predice media global + sesgo del lector
+        (si es conocido) + sesgo del libro (si es conocido), y el producto de
+        factores solo cuando conoce a los dos. Ambos desconocidos -> la media
+        global."""
         return self.svd.predict(id_lector, id_libro).est
 
     def rank_topk(self, id_lector: str, candidatos: list[str], k: int) -> list[str]:

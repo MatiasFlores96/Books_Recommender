@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import cargar_datos, crear_modelo, dir_resultados
 from src.evaluation.evaluator import evaluate
 
 SEEDS = [42, 1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -99,7 +99,7 @@ def main():
     print(f"seeds con wilcoxon NDCG por usuario p<0.05:   {(df['wilcoxon_p'] < 0.05).sum()} / {len(df)}")
     print(f"seeds con wilcoxon Recall por usuario p<0.05: {(df['wilcoxon_recall_p'] < 0.05).sum()} / {len(df)}")
 
-    salida = Path(__file__).resolve().parents[1] / "resultados" / "multiseed_v5_comun.csv"
+    salida = dir_resultados() / "multiseed_v5_comun.csv"
     salida.parent.mkdir(exist_ok=True)
     df.to_csv(salida, index=False)
     print(f"\nGuardado en {salida}")

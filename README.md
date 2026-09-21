@@ -20,45 +20,64 @@ conda activate books-recsys
 ## Reproducir los resultados
 
 Todo número reportado en la tesis sale de un script de este repositorio. La
-cadena completa, en orden, partiendo de `data.db` (SQLite con lo scrapeado):
+cadena completa, en orden, partiendo de `data.db` y `data_test.db` (SQLite con
+lo scrapeado; el holdout de test está en el segundo):
 
 ### 1. Datos
 
 ```bash
 python -m src.data.preprocessing        # limpia y escribe data/processed/
 python -m src.data.splitting            # train/test (≤2024 · 2025+) y train_tune/validation (≤2022 · 2023-24)
-python -m src.data.splitting --comunes  # filtra los cuatro al PROTOCOLO COMÚN (*_comun.parquet)
-python -m src.data.anonimizar           # seudonimiza lectores (Ley 25.326); idempotente
+python -m src.data.anonimizar           # seudonimiza lectores (Ley 25.326)
 ```
 
-`--comunes` no es opcional: **todos los experimentos cargan los `*_comun`**, que
-son los splits restringidos a los libros con resumen editorial — el subconjunto
-que todos los modelos pueden representar. Sin ese paso no hay nada que correr.
-`--comunes --verificar` compara contra los archivos existentes sin escribir.
-
-`anonimizar` reescribe también los splits, así que puede correrse antes o
-después de generarlos.
+`anonimizar` va **antes de los embeddings**: el perfil de lector por críticas
+se indexa por `id_lector`, así que un caché armado con los nombres de usuario
+originales no coincidiría con los splits seudonimizados (el loader falla si
+pasa). Si todo ya está seudonimizado, no hace nada. Si encuentra tablas
+mezcladas (por ejemplo, se re-corrió `preprocessing` solo), falla y pide
+regenerar la cadena desde el principio.
 
 ### 2. Embeddings de contenido
 
-Se cachean una sola vez. `resumen` y `criticas` tardan ~45 min y ~1 h 40 en CPU;
-los otros dos reusan el caché por crítica y son cuestión de segundos.
+Se cachean una sola vez, en CPU:
 
 ```bash
-python -m src.models.content_based todos   # las cuatro etapas en orden
+python -m src.models.content_based todos   # las seis etapas en orden
 ```
 
-O una por vez: `resumen`, `criticas`, `polaridad`, `perfil-lector`. Las dos
-últimas dependen de que `criticas` haya corrido antes.
+| Etapa | Qué genera | Tiempo aprox. |
+|---|---|---|
+| `resumen` | embedding del resumen editorial por libro (128 tokens) | ~45 min |
+| `criticas` | embedding por crítica + agregado por libro, sin fuga | ~1 h 40 |
+| `polaridad` | centroides de críticas positivas y negativas por libro | segundos |
+| `perfil-lector` | perfil de cada lector a partir de lo que escribió | segundos |
+| `resumen-512` | ídem `resumen` con 512 tokens (solo experimento 18) | más que `resumen` |
+| `sentimiento` | polaridad de cada crítica y su media por libro (solo experimento 19) | ~1 h 50 |
 
-### 3. Experimentos
+`polaridad`, `perfil-lector` y `sentimiento` reusan el caché por crítica, así
+que van después de `criticas`.
+
+### 3. Protocolo común
+
+```bash
+python -m src.data.splitting --comunes  # filtra los cuatro splits al PROTOCOLO COMÚN (*_comun.parquet)
+```
+
+No es opcional: **todos los experimentos cargan los `*_comun`**, que son los
+splits restringidos a los libros con resumen editorial, el subconjunto que
+todos los modelos pueden representar. Va después del paso 2 porque el filtro
+es el índice de `embeddings_resumen`. `--comunes --verificar` compara contra
+los archivos existentes, columna por columna, sin escribir.
+
+### 4. Experimentos
 
 Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 `resultados/`. Son independientes entre sí salvo donde se indica.
 
 | Script | Qué produce |
 |---|---|
-| `01_tabla_maestra.py` | tabla principal, 9 modelos × 5 semillas |
+| `01_tabla_maestra.py` | tabla principal, 9 modelos × 5 semillas (`--split validation --seeds 3`: la de validación) |
 | `02_h1_multiseed.py` | H1 con 10 semillas y Wilcoxon por usuario |
 | `03_tuning.py` | barrido de hiperparámetros de todos los modelos (validación) |
 | `04_calibracion.py` | demuestra que el RMSE de los modelos de ranking es escala |
@@ -74,13 +93,24 @@ Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 | `14_costo_computacional.py` | entrenamiento, inferencia y memoria |
 | `15_curva_de_cruce.py` | hit@10 por temperatura del ítem (motiva el router) |
 | `16_graficos.py` | emite los SVG de los gráficos desde los csv |
+| `18_ventana_de_contexto.py` | resumen truncado a 128 tokens contra 512 (validación) |
+| `19_sentimiento_escalar.py` | el sentimiento de las críticas como escalar (validación) |
+| `20_revision_de_modelos.py` | re-validación de lo que encontró la revisión de los modelos (validación) |
+| `21_comparar_candidata.py` | compara lo publicado con una variante candidata, lado a lado |
 
 ```bash
 python -u experimentos/01_tabla_maestra.py
-python -m pytest tests/ -v                  # 16 invariantes metodológicos
+python -m pytest tests/ -v                  # 30 invariantes metodológicos
 ```
 
 Los scripts largos conviene correrlos con `-u` para ver el avance.
+
+**Variantes candidatas.** Una configuración que ganó en validación y todavía no
+se adoptó se declara en `VARIANTES` (`src/config_final.py`) y se corre con
+`CONFIG_VARIANTE=<nombre>`. `crear_modelo` le aplica sus overrides, incluido el
+Two-Tower interno del router, y los scripts escriben en `resultados/<nombre>/`,
+sin pisar lo publicado. `--modelos` en `01_tabla_maestra.py` corre solo las
+filas que cambian.
 
 Un modelo suelto se corre por configuración:
 
@@ -106,6 +136,7 @@ no como paso reproducible. Todo lo que viene después parte de `data.db`.
 | `experimentos/` | Scripts que regeneran cada tabla de la tesis |
 | `tests/` | Regresión de los invariantes que costaron bugs reales |
 | `resultados.md` | Bitácora cronológica completa de hallazgos |
+| `informes/` | `tablas_y_graficos.md` (tablas finales, se edita a mano) y `figuras/` (SVG que genera `16_graficos.py`) |
 
 ## Decisiones metodológicas que conviene conocer antes de tocar el código
 

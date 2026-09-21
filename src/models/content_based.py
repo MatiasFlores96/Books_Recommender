@@ -279,8 +279,22 @@ class ContentBasedRecommender(BaseRecommender):
     ablation de fuentes de contenido que two_tower.py (plan, seccion 6.3),
     para no dejar la conclusion de H4 apoyada en un solo modelo."""
 
-    def __init__(self, content_source: str = "resumen", criticas_variant: str = "final"):
+    def __init__(self, content_source: str = "resumen", criticas_variant: str = "final",
+                 ranking: str = "rating"):
         self.content_source = content_source
+        # ranking (2026-09-21): como se ORDENA para top-N (predict_rating no cambia).
+        #   "rating" -> promedio de los ratings del lector ponderado por
+        #               similitud y NORMALIZADO: una prediccion de rating. Es lo
+        #               que produjo las tablas publicadas.
+        #   "perfil" -> similitud al perfil del lector (centroide de sus libros
+        #               ponderado por rating), el content-based estandar para
+        #               top-N. La normalizacion descarta CUANTO se parece el
+        #               candidato al historial y deja solo "que nota tienen los
+        #               parecidos" -- el mismo motivo por el que item-kNN rankea
+        #               con la suma sin normalizar. Medido (seed 42): NDCG@10
+        #               0,1220 -> 0,1705 en validacion, 0,1402 -> 0,2025 en test.
+        assert ranking in ("rating", "perfil"), ranking
+        self.ranking = ranking
         # "final" (pares en train) para test, "tune" (pares en train_tune)
         # para validation -- ver load_content / build_criticas_embeddings_cache.
         self.criticas_variant = criticas_variant
@@ -336,6 +350,10 @@ class ContentBasedRecommender(BaseRecommender):
         emb_rated = self.embeddings[idxs_rated]
         ratings_rated = self.lector_ratings[id_lector]
         emb_cand = self.embeddings[idxs_cand[validos]]
+
+        if para_ranking and self.ranking == "perfil":
+            scores[validos] = emb_cand @ (ratings_rated @ emb_rated)
+            return scores
 
         sims = emb_cand @ emb_rated.T
         pesos = np.clip(sims, 0, None)
@@ -459,7 +477,7 @@ if __name__ == "__main__":
     # `python -c "from ... import x; x()"`, que era lo que documentaba el README:
     # funciona, pero no se descubre leyendo el repositorio y es facil equivocarse
     # de orden (el de polaridad y el de perfil de lector dependen del cache por
-    # critica). Con un punto de entrada explicito, `--todos` los corre en el
+    # critica). Con un punto de entrada explicito, `todos` los corre en el
     # orden correcto. (2026-09-17)
     import argparse
 
@@ -480,8 +498,8 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser(
         description="Genera los caches de embeddings que consumen content_based y two_tower.",
-        epilog="Orden: resumen y criticas son independientes; polaridad y perfil-lector "
-               "necesitan que `criticas` haya corrido antes.")
+        epilog="Orden: resumen y criticas son independientes; polaridad, sentimiento y "
+               "perfil-lector necesitan que `criticas` haya corrido antes.")
     ap.add_argument("etapa", nargs="?", choices=[*ETAPAS, "todos"], default="todos")
     args = ap.parse_args()
 

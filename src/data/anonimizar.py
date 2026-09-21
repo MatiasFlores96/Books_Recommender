@@ -10,8 +10,10 @@ clave opaca -- asi que se pueden reemplazar sin costo experimental.
 Que hace este script:
 1. Reemplaza cada `id_lector` por `L<n>` mediante un mapa aleatorio. El mapa
    se guarda APARTE (`_mapa_lectores_NO_PUBLICAR.parquet`) para poder
-   auditar el pipeline; ese archivo no se versiona ni se publica. Si se
-   quiere anonimizacion irreversible, basta con borrarlo.
+   auditar el pipeline; ese archivo no se versiona ni se publica. El mapa
+   es deterministico (ver `_ids_en_orden`): con data.db y este codigo se
+   puede regenerar, asi que para una anonimizacion irreversible hay que
+   borrarlo junto con data.db.
 2. Elimina `nombre`, `vive_en` y `nacimiento` de la tabla `lectores`.
    Se conserva `genero` (categorico, no identificatorio por si solo) y los
    conteos, que son los unicos campos con valor descriptivo para el Cap. 3.
@@ -46,32 +48,67 @@ TABLAS_CON_LECTOR = [
 ]
 
 
-def _todos_los_ids() -> list[str]:
-    """Union de los id_lector de TODAS las tablas, no solo de `lectores`.
+def _ids_en_orden() -> tuple[list[str], list[str]]:
+    """Los id_lector a seudonimizar, en un orden DETERMINISTA y compatible con
+    los seudonimos con los que corrieron todos los resultados.
 
-    `criticas` tiene 1.218 lectores que nunca entraron a `lectores` (se los
-    vio solo via una critica, ver el bug de huerfanos en resultados.md). Si
-    el mapa se arma unicamente desde `lectores`, esas filas quedan sin
-    seudonimo (NaN) y se rompe el emparejamiento por par (lector, libro) que
-    usa el filtro anti-fuga de las criticas."""
-    ids: set[str] = set()
-    for nombre in ["lectores", *TABLAS_CON_LECTOR]:
+    Primero los de `lectores`, en el orden de la tabla (el de data.db): es
+    exactamente como se genero el mapa original (reconstruido el 2026-09-21:
+    coinciden 11.345 de 11.345). Despues, ordenados, los que aparecen en otras
+    tablas pero no en `lectores`: los 733 autores de las 1.218 criticas que
+    nunca entraron a `lectores` (no estan en ninguna tabla de interacciones,
+    asi que ningun modelo las usa). Hay que incluirlos igual: si el mapa se
+    arma solo desde `lectores`, esas filas quedan sin seudonimo (NaN).
+
+    Por que importa el orden: el evaluador deriva los negativos de cada lector
+    de un hash de su id, asi que otros seudonimos dan otra muestra de
+    negativos. Medido con la misma semilla, solo renombrar mueve el NDCG@10
+    sampleado +0,0064 (Popularidad) y -0,0031 (CF). La version anterior de
+    esta funcion ordenaba alfabeticamente la union de todas las tablas y,
+    corrida desde cero, no reproducia NINGUNO de los seudonimos publicados."""
+    lectores = pd.read_parquet(PROCESSED_DIR / "lectores.parquet", columns=["id_lector"])
+    primeros = list(dict.fromkeys(lectores["id_lector"].dropna().astype(str)))
+    resto: set[str] = set()
+    for nombre in TABLAS_CON_LECTOR:
         p = PROCESSED_DIR / f"{nombre}.parquet"
         if p.exists():
             d = pd.read_parquet(p, columns=["id_lector"])
-            ids.update(d["id_lector"].dropna().astype(str).unique())
-    return sorted(ids)
+            resto.update(d["id_lector"].dropna().astype(str).unique())
+    return primeros, sorted(resto - set(primeros))
+
+
+def _es_seudonimo(i) -> bool:
+    return str(i).startswith("L") and str(i)[1:].isdigit()
 
 
 def main(seed: int = 42) -> None:
-    ids = _todos_los_ids()
-    if all(str(i).startswith("L") and str(i)[1:].isdigit() for i in ids):
+    primeros, resto = _ids_en_orden()
+    ids = primeros + resto
+    seudo = [i for i in ids if _es_seudonimo(i)]
+    if len(seudo) == len(ids):
         print("Los datos ya estan seudonimizados; no hay nada que hacer.")
         return
+    # 2026-09-21: estado MIXTO -- algunas tablas seudonimizadas y otras no.
+    # Pasa si se re-corre `preprocessing` (que reescribe las tablas base desde
+    # data.db, con los nombres de usuario reales) sin regenerar los splits.
+    # Antes el script seguia de largo y armaba un mapa NUEVO sobre la union:
+    # "L123" y "usuario-de-ejemplo" -- la misma persona -- recibian seudonimos
+    # distintos, los joins entre tablas se rompian en silencio y el mapa
+    # original se sobreescribia. Ahora falla y dice que hacer.
+    if seudo:
+        raise RuntimeError(
+            f"Estado mixto: {len(seudo)} id_lector ya seudonimizados y "
+            f"{len(ids) - len(seudo)} sin seudonimizar. Seudonimizar asi asignaria "
+            "identidades distintas a la misma persona en tablas distintas. "
+            "Regenerar la cadena desde el principio, en el orden del README: "
+            "preprocessing -> splitting -> anonimizar -> embeddings -> splitting --comunes."
+        )
 
     rng = np.random.default_rng(seed)
-    orden = rng.permutation(len(ids))  # el numero no revela el orden original
-    mapa = {viejo: f"L{orden[i]}" for i, viejo in enumerate(ids)}
+    orden = rng.permutation(len(primeros))  # el numero no revela el orden original
+    mapa = {viejo: f"L{orden[i]}" for i, viejo in enumerate(primeros)}
+    orden_resto = rng.permutation(len(resto))
+    mapa.update({viejo: f"L{len(primeros) + orden_resto[i]}" for i, viejo in enumerate(resto)})
 
     lectores = pd.read_parquet(PROCESSED_DIR / "lectores.parquet")
 

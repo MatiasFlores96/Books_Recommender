@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" class="chart" aria-label="Aciertos en ítems fríos contra ítems con historia"><style>text{font-family:"IBM Plex Sans",Helvetica,Arial,sans-serif}.tick{font-family:"IBM Plex Mono",Menlo,Consolas,monospace;font-size:11px;fill:#6b7688}.axis-title{font-size:11.5px;fill:#6b7688}.serie{font-size:12.5px;font-weight:600}.punto{font-size:11.5px;fill:#6b7688}.punto-alta{font-size:12.5px;font-weight:600;fill:#171c28}</style><rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="66" y1="326.0" x2="736" y2="326.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="329.5" text-anchor="end" class="tick">0.00</text>
+<line x1="66" y1="257.8" x2="736" y2="257.8" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="261.3" text-anchor="end" class="tick">0.05</text>
+<line x1="66" y1="189.6" x2="736" y2="189.6" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="193.1" text-anchor="end" class="tick">0.10</text>
+<line x1="66" y1="121.5" x2="736" y2="121.5" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="125.0" text-anchor="end" class="tick">0.15</text>
+<line x1="66" y1="53.3" x2="736" y2="53.3" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="56.8" text-anchor="end" class="tick">0.20</text>
+<text x="66.0" y="346" text-anchor="middle" class="tick">0.00</text>
+<text x="223.6" y="346" text-anchor="middle" class="tick">0.08</text>
+<text x="381.3" y="346" text-anchor="middle" class="tick">0.16</text>
+<text x="538.9" y="346" text-anchor="middle" class="tick">0.24</text>
+<text x="696.6" y="346" text-anchor="middle" class="tick">0.32</text>
+<text x="401" y="370" text-anchor="middle" class="axis-title">hit@10 en ítems CON historia  →</text>
+<text x="16" y="176" class="axis-title" transform="rotate(-90 16 176)" text-anchor="middle">hit@10 en ítems NUEVOS  →</text>
+<circle cx="521.3" cy="326.0" r="7" fill="#eda100" stroke="#ffffff" stroke-width="2"/>
+<circle cx="270.5" cy="227.8" r="5" fill="#98a2b3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="636.7" cy="323.7" r="5" fill="#98a2b3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="658.1" cy="323.7" r="7" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="480.3" cy="323.7" r="5" fill="#98a2b3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="609.8" cy="323.7" r="5" fill="#98a2b3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="299.1" cy="171.8" r="5" fill="#98a2b3" stroke="#ffffff" stroke-width="2"/>
+<circle cx="593.8" cy="80.5" r="7" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="616.2" cy="137.5" r="7" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<text x="533.3" y="330.0" text-anchor="start" class="punto-alta">Popularidad</text>
+<text x="605.8" y="84.5" text-anchor="start" class="punto-alta">Two-Tower</text>
+<text x="604.2" y="141.5" text-anchor="end" class="punto-alta">Router</text>
+<line x1="658.1" y1="323.7" x2="646.1" y2="308.7" stroke="#98a2b3" stroke-width="1" fill="none"/>
+<text x="646.1" y="312.7" text-anchor="end" class="punto-alta">CF clásico</text>
+<text x="282.5" y="231.8" text-anchor="start" class="punto">Content-based</text>
+<text x="311.1" y="175.8" text-anchor="start" class="punto">Two-Tower reg.</text>
+<line x1="480.3" y1="323.7" x2="492.3" y2="293.7" stroke="#98a2b3" stroke-width="1" fill="none"/>
+<text x="492.3" y="297.7" text-anchor="start" class="punto">Neural CF reg.</text>
+<line x1="609.8" y1="323.7" x2="597.8" y2="278.7" stroke="#98a2b3" stroke-width="1" fill="none"/>
+<text x="597.8" y="282.7" text-anchor="end" class="punto">Neural CF</text>
+<line x1="636.7" y1="323.7" x2="624.7" y2="263.7" stroke="#98a2b3" stroke-width="1" fill="none"/>
+<text x="624.7" y="267.7" text-anchor="end" class="punto">Item-kNN</text>
+</svg>

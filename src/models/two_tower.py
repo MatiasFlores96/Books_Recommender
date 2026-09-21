@@ -24,12 +24,19 @@ objetivo "ranking" ahora usa `keras_rs.losses.PairwiseLogisticLoss` -- BPR
 de verdad (antes se aproximaba con BCE + negative sampling plano, sin ser
 BPR realmente). Cada fila de entrenamiento es una LISTA por usuario (1
 positivo + `n_negativos`), no un par suelto -- asi lo espera
-PairwiseLogisticLoss (batch_size, list_size). Se agrega
-`keras_rs.layers.RemoveAccidentalHits` para poner en cero cualquier
-"negativo" sampleado que por azar coincida con el item positivo de esa
-fila -- sin esto, un falso negativo podia castigar al modelo por algo que
-en realidad es correcto. La arquitectura de las torres (ID + contenido +
-`cs_drop`) no cambio, solo como se arma el batch y la funcion de perdida.
+PairwiseLogisticLoss (batch_size, list_size). La arquitectura de las torres
+(ID + contenido + `cs_drop`) no cambio, solo como se arma el batch y la
+funcion de perdida.
+
+Colisiones accidentales (revision 2026-09-21): se usaba
+`keras_rs.layers.RemoveAccidentalHits` para descartar el negativo sampleado
+que coincide con el positivo de su fila, pero en keras_rs 0.2.1 esa capa NO
+HACE NADA: suma +-1,2e-40 a los logits (su constante SMALLEST_FLOAT es un
+positivo casi nulo, no un negativo enorme) y ademas compara cada fila contra
+el positivo de la PRIMERA fila del batch (`ops.take` sin `axis`). Se quito la
+llamada; el entrenamiento queda bit a bit igual al que produjo los
+resultados. Lo que no se descarta es despreciable: 88 de 3.658.320 pares
+(0,0024%) en train_comun con seed 42.
 "regression" sigue igual (MSE directo, keras_rs no aporta nada ahi).
 """
 
@@ -182,6 +189,19 @@ def load_user_criticas_profile(
     emb = np.load(PROCESSED_DIR / f"perfil_lector_criticas{sufijo}.npy")
     idx = pd.read_parquet(PROCESSED_DIR / f"perfil_lector_criticas{sufijo}_index.parquet")
     por_lector = {l: i for i, l in enumerate(idx["id_lector"])}
+    # Mismo modo de falla que content_based._verificar_pares: si el indice del
+    # cache quedo con ids de otro estado de seudonimizacion (se construyo antes
+    # de correr anonimizar), NINGUN lector matchea y la torre de usuario
+    # entrena con vectores cero sin ningun error -- y el resultado parece un
+    # empate con la base. Con los datos actuales la cobertura es ~96%.
+    encontrados = sum(1 for lector in lector_idx if lector in por_lector)
+    if lector_idx and encontrados < 0.5 * len(lector_idx):
+        raise RuntimeError(
+            f"perfil_lector_criticas{sufijo}: solo {encontrados:,}/{len(lector_idx):,} "
+            "lectores de train tienen perfil. Sintoma tipico de ids desalineados "
+            "entre el cache y los splits: regenerar con "
+            "`python -m src.models.content_based perfil-lector`."
+        )
     perfiles = np.zeros((len(lector_idx), emb.shape[1]), dtype=np.float32)
     for lector, fila in lector_idx.items():
         if (i := por_lector.get(lector)) is not None:
@@ -451,7 +471,6 @@ class TwoTower(keras.Model):
                 cat_drop=cat_drop, cat_dim=cat_dim,
             )
         if list_wise:
-            self.remove_accidental_hits = keras_rs.layers.RemoveAccidentalHits()
             self.loss_fn = keras_rs.losses.PairwiseLogisticLoss()
             self.hard_negative_mining = (
                 keras_rs.layers.HardNegativeMining(num_hard_negatives=num_hard_negatives)
@@ -496,17 +515,24 @@ class TwoTower(keras.Model):
 
     def compute_loss(self, x, y, y_pred, sample_weight, training=True):
         if not self.list_wise:
-            return self.loss_fn(y, y_pred, sample_weight)
-        item_ids = x[1]  # (batch, list_size)
-        scores = self.remove_accidental_hits(y_pred, y, item_ids)
-        labels = y
-        if self.hard_negative_mining is not None:
-            # muestrear un pool grande de negativos (list_size) y quedarse
-            # solo con los N mas "dificiles" (score mas alto) + el positivo
-            # antes de calcular la loss -- señal de gradiente mas fuerte que
-            # negativos puramente al azar (keras_rs.layers.HardNegativeMining).
-            scores, labels = self.hard_negative_mining(scores, labels)
-        return self.loss_fn(labels, scores, sample_weight)
+            loss = self.loss_fn(y, y_pred, sample_weight)
+        else:
+            scores, labels = y_pred, y
+            if self.hard_negative_mining is not None:
+                # muestrear un pool grande de negativos (list_size) y quedarse
+                # solo con los N mas "dificiles" (score mas alto) + el positivo
+                # antes de calcular la loss -- señal de gradiente mas fuerte que
+                # negativos puramente al azar (keras_rs.layers.HardNegativeMining).
+                scores, labels = self.hard_negative_mining(scores, labels)
+            loss = self.loss_fn(labels, scores, sample_weight)
+        # BUG corregido 2026-09-21: Keras suma los terminos de regularizacion
+        # (el l2 de embeddings y capas densas) en el compute_loss BASE; al
+        # sobrescribirlo hay que sumarlos a mano. Sin esto `l2` no tenia NINGUN
+        # efecto -- verificado: pesos identicos bit a bit con l2=0 y l2=10.
+        # Con l2=0 no hay terminos y nada cambia.
+        if self.losses:
+            loss = loss + keras.ops.sum(self.losses)
+        return loss
 
 
 class TwoTowerRecommender(BaseRecommender):
@@ -603,7 +629,11 @@ class TwoTowerRecommender(BaseRecommender):
 
     def _build_optimizer(self, n_filas: int):
         if not self.lr_schedule:
-            return "adam"
+            # BUG corregido 2026-09-21: devolvia el string "adam", que usa la
+            # tasa por defecto (1e-3) e IGNORABA `learning_rate`. Con el
+            # default es identico; el barrido de learning_rate del experimento
+            # 06 no habia probado nada.
+            return keras.optimizers.Adam(learning_rate=self.learning_rate)
         pasos_por_epoca = max(1, n_filas // self.batch_size)
         warmup_steps = int(self.warmup_epochs * pasos_por_epoca)
         decay_steps = max(1, self.epochs * pasos_por_epoca - warmup_steps)

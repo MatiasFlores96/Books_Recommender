@@ -31,6 +31,32 @@ import pandas as pd
 
 RES = Path(__file__).resolve().parents[1] / "resultados"
 SALIDA = Path(__file__).resolve().parents[1] / "resultados" / "graficos.html"
+# Copias SUELTAS de cada grafico para informes/tablas_y_graficos.md (2026-09-21).
+# Un SVG suelto no hereda el CSS de la pagina: lleva los colores del tema claro
+# como literales, las reglas de sus clases de texto y un fondo blanco propio (sin
+# el fondo, en GitHub con tema oscuro el texto oscuro queda sobre fondo oscuro).
+FIGURAS = Path(__file__).resolve().parents[1] / "informes" / "figuras"
+TOKENS = {"--surface": "#ffffff", "--ink": "#171c28", "--muted": "#6b7688",
+          "--s1": "#2a78d6", "--s2": "#eb6834", "--s3": "#1baf7a", "--s4": "#eda100",
+          "--grid": "#e6eaf0", "--gris": "#98a2b3"}
+ESTILO_SUELTO = (
+    '<style>text{font-family:"IBM Plex Sans",Helvetica,Arial,sans-serif}'
+    '.tick{font-family:"IBM Plex Mono",Menlo,Consolas,monospace;font-size:11px;fill:#6b7688}'
+    '.axis-title{font-size:11.5px;fill:#6b7688}'
+    '.serie{font-size:12.5px;font-weight:600}'
+    '.punto{font-size:11.5px;fill:#6b7688}'
+    '.punto-alta{font-size:12.5px;font-weight:600;fill:#171c28}</style>')
+
+
+def svg_suelto(svg: str) -> str:
+    """El mismo grafico, autocontenido: se ve igual abierto solo o desde un .md."""
+    for var, color in TOKENS.items():
+        svg = svg.replace(f"var({var})", color)
+    assert "var(--" not in svg, "quedo una variable CSS sin resolver en el SVG suelto"
+    svg = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1)
+    cierre = svg.index(">") + 1
+    return (svg[:cierre] + ESTILO_SUELTO
+            + '<rect width="100%" height="100%" fill="#ffffff"/>' + svg[cierre:])
 
 # Color por ENTIDAD, no por posicion en la leyenda: CF siempre azul, Two-Tower
 # siempre naranja, Router siempre aqua, Popularidad siempre amarillo, en los tres
@@ -97,6 +123,7 @@ def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
     o.append(f'<text x="{(x0+x1)/2:.0f}" y="{h-10}" text-anchor="middle" class="axis-title">'
              f'{titulo_y}</text>')
 
+    etiquetas = []
     for nombre, vs in series.items():
         e = serie(nombre)
         c = f'var({e["var"]})'
@@ -109,9 +136,15 @@ def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
             o.append(f'<circle cx="{px[i]:.1f}" cy="{sy(v):.1f}" r="13" fill="transparent" '
                      f'class="hit" data-s="{e["etq"]}" '
                      f'data-x="{etiquetas_x[i]}" data-v="{v:.4f}"/>')
-        # etiqueta directa al final: la identidad no depende solo del color
-        o.append(f'<text x="{x1+11}" y="{sy(vs[-1])+4:.1f}" class="serie" fill="{c}">'
-                 f'{e["etq"]}</text>')
+        etiquetas.append([sy(vs[-1]) + 4, c, e["etq"]])
+    # etiqueta directa al final: la identidad no depende solo del color. Si dos
+    # series terminan casi en el mismo valor, las etiquetas se separan en vertical
+    # para no pisarse (la linea y el punto siguen marcando el valor exacto).
+    etiquetas.sort(key=lambda z: z[0])
+    for k in range(1, len(etiquetas)):
+        etiquetas[k][0] = max(etiquetas[k][0], etiquetas[k - 1][0] + 15)
+    for y, c, etq in etiquetas:
+        o.append(f'<text x="{x1+11}" y="{y:.1f}" class="serie" fill="{c}">{etq}</text>')
     o.append("</svg>")
     return "\n".join(o)
 
@@ -144,16 +177,35 @@ def dispersion(df, w=760, h=380):
              f'transform="rotate(-90 16 {(y0+y1)/2:.0f})" text-anchor="middle">'
              'hit@10 en ítems NUEVOS  →</text>')
 
+    etiquetas = []
     for _, r in df.iterrows():
         dest = serie(r.modelo)
         c = f'var({dest["var"]})' if dest else "var(--gris)"
         rad = 7 if dest else 5
-        o.append(f'<circle cx="{sx(r.warm):.1f}" cy="{sy(r.cold):.1f}" r="{rad}" fill="{c}" '
+        cx, cy = sx(r.warm), sy(r.cold)
+        o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad}" fill="{c}" '
                  f'stroke="var(--surface)" stroke-width="2"/>')
         anchor, dx = ("end", -12) if r.get("izq", False) else ("start", 12)
-        clase = "punto-alta" if dest else "punto"
-        o.append(f'<text x="{sx(r.warm)+dx:.1f}" y="{sy(r.cold)+4:.1f}" text-anchor="{anchor}" '
-                 f'class="{clase}">{r.modelo}</text>')
+        etiquetas.append({"x": cx + dx, "y": cy + 4, "cx": cx, "cy": cy, "anchor": anchor,
+                          "clase": "punto-alta" if dest else "punto", "texto": r.modelo,
+                          "prioridad": 1 if dest else 0})
+    # Etiquetas sin pisarse: los modelos colaborativos tienen hit frio ~0 y caen
+    # casi en el mismo lugar. Los destacados conservan su posicion; una etiqueta
+    # que choca con otra ya ubicada se sube de a 15 px y se une a su punto con una
+    # linea fina, asi se sigue leyendo a que punto pertenece.
+    ubicadas = []
+    for et in sorted(etiquetas, key=lambda e: (-e["prioridad"], e["cx"])):
+        ancho = 7.0 * len(et["texto"])
+        a, b = (et["x"] - ancho, et["x"]) if et["anchor"] == "end" else (et["x"], et["x"] + ancho)
+        y = et["y"]
+        while any(a < b2 and a2 < b and abs(y - y2) < 14 for a2, b2, y2 in ubicadas):
+            y -= 15
+        ubicadas.append((a, b, y))
+        if abs(y - et["y"]) > 1:
+            o.append(f'<line x1="{et["cx"]:.1f}" y1="{et["cy"]:.1f}" x2="{et["x"]:.1f}" '
+                     f'y2="{y - 4:.1f}" stroke="var(--gris)" stroke-width="1" fill="none"/>')
+        o.append(f'<text x="{et["x"]:.1f}" y="{y:.1f}" text-anchor="{et["anchor"]}" '
+                 f'class="{et["clase"]}">{et["texto"]}</text>')
     o.append("</svg>")
     return "\n".join(o)
 
@@ -194,6 +246,10 @@ def main():
     SALIDA.write_text("\n\n<!-- ===== -->\n\n".join(
         f"<!-- {k} -->\n{v}" for k, v in salida.items()), encoding="utf-8")
     print("\nGuardado en %s" % SALIDA)
+    FIGURAS.mkdir(parents=True, exist_ok=True)
+    for k, v in salida.items():
+        (FIGURAS / f"{k}.svg").write_text(svg_suelto(v), encoding="utf-8")
+    print("SVG sueltos en %s: %s" % (FIGURAS, ", ".join(f"{k}.svg" for k in salida)))
 
 
 if __name__ == "__main__":

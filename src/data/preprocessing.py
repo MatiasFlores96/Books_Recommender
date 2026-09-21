@@ -114,7 +114,10 @@ def clean_libros(libros: pd.DataFrame) -> pd.DataFrame:
 
 
 def clean_interacciones(interacciones: pd.DataFrame) -> pd.DataFrame:
-    """Descarta la fila con fecha no parseable (ver EDA, seccion 4)."""
+    """Descarta las filas con fecha no parseable (ver EDA, seccion 4): 1 en el
+    EDA, 61 con los datos finales -- fechas relativas del re-scrape ("hace 3
+    meses", el sitio las muestra asi para lo reciente) y un texto basura.
+    Son el 0,013% de la tabla."""
     return interacciones.dropna(subset=["fecha"]).copy()
 
 
@@ -138,9 +141,14 @@ def clean_criticas(criticas: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_universe(libros: pd.DataFrame, interacciones: pd.DataFrame) -> pd.DataFrame:
-    """Libros con metadata completa Y al menos una interaccion -- el universo
-    de ~48.067 libros mencionado en el plan (seccion 1), la poblacion real
-    sobre la que se entrena/evalua."""
+    """Libros con metadata completa Y al menos una interaccion -- la poblacion
+    real sobre la que se entrena/evalua (48.868 libros con los datos actuales;
+    el plan, seccion 1, estimaba ~48.067).
+
+    `interacciones` es la tabla COMPLETA, incluidas las filas posteriores a 2024
+    que el split excluye de train y test: los libros del universo sin historia
+    en train son los que se leyeron despues del corte (ver el docstring de
+    splitting.py y resultados.md, 2026-09-09, hallazgo 4)."""
     con_metadata = libros["resumen"].notna()
     con_interacciones = libros["id_libro"].isin(interacciones["id_libro"])
     return libros[con_metadata & con_interacciones].copy()

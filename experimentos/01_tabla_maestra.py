@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import cargar_datos, crear_modelo, dir_resultados
 from src.evaluation.evaluator import evaluate
 
 # (nombre en la tabla, clave en config_final, tiene seed de entrenamiento)
@@ -45,7 +45,7 @@ METRICAS = ["rmse", "ndcg@10", "recall@10", "hitrate@10_cold", "hitrate@10_warm"
 USAN_CRITICAS = {"content_based", "two_tower", "two_tower_regression"}
 
 
-def main(n_seeds: int, split: str = "test") -> None:
+def main(n_seeds: int, split: str = "test", solo: list[str] | None = None) -> None:
     # split="validation" (2026-09-17): genera la MISMA tabla sobre
     # train_tune/validation. Sirve para mostrar juntas las dos etapas del
     # protocolo -- donde se eligieron las configuraciones y donde se midio el
@@ -56,7 +56,9 @@ def main(n_seeds: int, split: str = "test") -> None:
     seeds = [42, 1, 2, 3, 4][:n_seeds]
     filas = []
 
-    for etiqueta, clave, tiene_seed in MODELOS:
+    # `solo` (2026-09-21): corre un subconjunto de filas -- para medir una
+    # variante candidata sin re-correr los modelos que no cambian.
+    for etiqueta, clave, tiene_seed in [m for m in MODELOS if not solo or m[1] in solo]:
         t0 = time.time()
         corridas = []
         modelo_fijo = None
@@ -87,8 +89,9 @@ def main(n_seeds: int, split: str = "test") -> None:
 
     df = pd.DataFrame(filas)
     sufijo = "" if split == "test" else f"_{split}"
-    salida = Path(__file__).resolve().parents[1] / "resultados" / f"tabla_maestra{sufijo}.csv"
-    salida.parent.mkdir(exist_ok=True)
+    if solo:
+        sufijo += "_parcial"   # nunca pisa la tabla completa
+    salida = dir_resultados() / f"tabla_maestra{sufijo}.csv"
     df.to_csv(salida, index=False)
     print(f"\nGuardado en {salida}")
     print("\nRecordatorio: RMSE solo es comparable entre modelos de objetivo "
@@ -100,5 +103,7 @@ if __name__ == "__main__":
     ap.add_argument("--seeds", type=int, default=5, help="cuantos seeds (max 5)")
     ap.add_argument("--split", default="test", choices=["test", "validation"],
                     help="test = evaluacion final; validation = donde se eligieron las configs")
+    ap.add_argument("--modelos", nargs="+", choices=[m[1] for m in MODELOS],
+                    help="correr solo estas filas (escribe tabla_maestra*_parcial.csv)")
     a = ap.parse_args()
-    main(a.seeds, a.split)
+    main(a.seeds, a.split, a.modelos)

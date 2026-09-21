@@ -317,3 +317,324 @@ def test_evaluate_no_cambio_sus_claves_viejas():
                   'f"hitrate@{k}_cold"', 'f"hitrate@{k}_warm"',
                   '"_ndcg_por_usuario"', '"_recall_por_usuario"']:
         assert clave in fuente, f"desaparecio la clave {clave} de evaluate()"
+
+
+# ---------------------------------------------------------------------------
+# Tests agregados en la revision del 2026-09-21: cubren el codigo que cambio
+# en la ultima semana y que hasta ahora solo habia pasado smoke tests. Mismo
+# criterio que el resto del archivo: cada uno fija un invariante cuya
+# violacion ya ocurrio, o que sostiene directamente una afirmacion de la tesis.
+# ---------------------------------------------------------------------------
+
+
+class _RankingFijo:
+    """Submodelo de juguete: ordena los candidatos segun una lista fija."""
+
+    def __init__(self, orden):
+        self.orden = orden
+        self.lector_idx = {"u1": 0}
+
+    def fit(self, *a, **k):
+        pass
+
+    def predict_rating(self, u, i):
+        return 7.0
+
+    def rank_topk(self, u, candidatos, k):
+        return sorted(candidatos, key=self.orden.index)[:k]
+
+
+def _train_con_popularidad():
+    """b_frio: 0 interacciones - b_tibio: 3 - b_caliente: 30."""
+    filas = [("u%d" % i, "b_caliente", 8) for i in range(30)]
+    filas += [("u%d" % i, "b_tibio", 7) for i in range(3)]
+    return pd.DataFrame([{"id_lector": u, "id_libro": b, "rating": r,
+                          "fecha": pd.Timestamp("2020-01-01")} for u, b, r in filas])
+
+
+# --- El router: el aporte central de la tesis no tenia ni un test --------
+
+def test_router_con_umbral_alto_es_el_two_tower_y_con_umbral_negativo_es_cf():
+    """Los dos extremos del umbral tienen que reproducir EXACTAMENTE a cada
+    componente. Es la propiedad que el barrido de umbral mostro empiricamente
+    (la curva converge al Two-Tower con umbral alto) y la que sostiene que el
+    router es un continuo entre sus dos modelos y no un tercer modelo."""
+    from src.models.router import RouterRecommender
+
+    cand = ["b_frio", "b_tibio", "b_caliente"]
+    cf = _RankingFijo(["b_caliente", "b_tibio", "b_frio"])   # CF: calientes arriba
+    tt = _RankingFijo(["b_frio", "b_tibio", "b_caliente"])   # TT: frios arriba
+    train = _train_con_popularidad()
+
+    todo_tt = RouterRecommender(umbral=10**9, cf=cf, tt=tt)
+    todo_tt.fit(train)
+    nada_tt = RouterRecommender(umbral=-1, cf=cf, tt=tt)
+    nada_tt.fit(train)
+    assert todo_tt.rank_topk("u1", cand, 3) == tt.rank_topk("u1", cand, 3)
+    assert nada_tt.rank_topk("u1", cand, 3) == cf.rank_topk("u1", cand, 3)
+
+
+def test_router_conmuta_por_la_popularidad_en_train():
+    """Con umbral=5, b_frio (0 interacciones) y b_tibio (3) los puntua el
+    Two-Tower y b_caliente (30) lo puntua CF. El caso esta armado para que el
+    resultado DISCRIMINE: CF y el Two-Tower ubican a b_tibio en extremos
+    opuestos, asi que el orden final solo sale bien si se uso el modelo
+    correcto para cada libro.
+
+    (Una primera version de este test no discriminaba: b_tibio quedaba ultimo
+    tanto si el router usaba el Two-Tower como si usaba CF, porque los otros
+    dos sacaban el percentil maximo. Fallaba sobre un router correcto.)
+
+        percentiles CF :  b_caliente 1.0 | b_frio 0.5 | b_tibio 0.0
+        percentiles TT :  b_tibio 1.0    | b_frio 0.5 | b_caliente 0.0
+        router correcto:  b_frio 0.5 (TT) | b_tibio 1.0 (TT) | b_caliente 1.0 (CF)
+                          -> b_frio queda ULTIMO
+        si b_tibio usara CF:  b_tibio 0.0 -> b_tibio quedaria ultimo
+    """
+    from src.models.router import RouterRecommender
+
+    cand = ["b_frio", "b_tibio", "b_caliente"]
+    cf = _RankingFijo(["b_caliente", "b_frio", "b_tibio"])
+    tt = _RankingFijo(["b_tibio", "b_frio", "b_caliente"])
+    ro = RouterRecommender(umbral=5, cf=cf, tt=tt)
+    ro.fit(_train_con_popularidad())
+    top = ro.rank_topk("u1", cand, 3)
+    assert top[-1] == "b_frio", (
+        f"orden {top}: b_tibio (3 interacciones, umbral 5) no tomo el "
+        "percentil del Two-Tower -- el router no esta conmutando por segmento"
+    )
+
+
+def test_router_construye_sus_componentes_desde_config_final(monkeypatch):
+    """BUG del 2026-09-14: el router armaba su Two-Tower interno con
+    parametros escritos a mano (epochs=5) mientras la config final ya estaba
+    en epochs=10, asi que su fila de la tabla maestra no era comparable con la
+    del Two-Tower. Ahora tiene que pedirle ambos componentes a config_final."""
+    import src.config_final as cfg
+    from src.models.router import RouterRecommender
+
+    pedidos = []
+
+    def falso(nombre, seed=42, **kw):
+        pedidos.append(nombre)
+        return _RankingFijo(["b_frio", "b_tibio", "b_caliente"])
+
+    monkeypatch.setattr(cfg, "crear_modelo", falso)
+    RouterRecommender().fit(_train_con_popularidad())
+    assert pedidos == ["cf_classic", "two_tower"], pedidos
+
+
+# --- Splits del protocolo comun --------------------------------------------
+
+def test_los_splits_comunes_son_el_filtro_por_embedding():
+    """BUG del 2026-09-16: `construir_splits_comunes` se referenciaba por
+    nombre pero NO EXISTIA; los *_comun, sobre los que corre todo el capitulo,
+    se habian generado con un comando suelto. El invariante que la funcion
+    reconstruida tiene que cumplir: cada *_comun es exactamente su split base
+    filtrado a los libros con embedding de resumen."""
+    base = Path(__file__).resolve().parents[1] / "data" / "processed"
+    if not (base / "train_comun.parquet").exists():
+        pytest.skip("faltan los splits procesados")
+    con_emb = set(pd.read_parquet(base / "embeddings_resumen_index.parquet")["id_libro"])
+    for nombre in ("train", "test", "train_tune", "validation"):
+        esperado = pd.read_parquet(base / f"{nombre}.parquet")
+        esperado = esperado[esperado["id_libro"].isin(con_emb)]
+        real = pd.read_parquet(base / f"{nombre}_comun.parquet")
+        assert len(real) == len(esperado), f"{nombre}_comun no es el filtro por embedding"
+        assert set(real["id_libro"]) <= con_emb, f"{nombre}_comun tiene libros sin embedding"
+
+
+# --- Cache de criticas con ids desalineados ---------------------------------
+
+def test_verificar_pares_falla_si_el_filtro_casi_no_matchea():
+    """BUG del 2026-09-14: el indice del cache de criticas quedo con los
+    id_lector PREVIOS a la seudonimizacion; filtrar por par (lector, libro)
+    contra un split actual daba interseccion CERO y se escribian embeddings
+    vacios sin ningun error. `_verificar_pares` tiene que fallar ruidosamente."""
+    from src.models.content_based import _verificar_pares
+
+    with pytest.raises(RuntimeError):
+        _verificar_pares(np.array([True] + [False] * 99), "test")   # 1% matchea
+    _verificar_pares(np.array([True] * 90 + [False] * 10), "test")  # 90%: no falla
+
+
+# --- Torre de item con varios categoricos -----------------------------------
+
+def test_categorico_desconocido_aporta_un_vector_nulo():
+    """El indice 0 de cada categorico significa valor no visto en train y
+    tiene que contribuir CERO, no un embedding aleatorio sin entrenar. Es lo
+    que permite que un libro frio de autor desconocido no reciba ruido -- y
+    tiene que valer para cada columna por separado, no solo para la primera
+    (el refactor a `cat_sizes` paso de un categorico a varios)."""
+    import keras
+
+    from src.models.two_tower import ContentItemTower
+
+    keras.utils.set_random_seed(0)
+    torre = ContentItemTower(num_items=5, content_dim=4, emb_dim=16, cat_sizes=(10, 7))
+    cat = np.array([[0, 0], [4, 5]], dtype=np.int32)   # fila 0: ambos desconocidos
+    vec = keras.ops.convert_to_numpy(torre._cat_vec(cat))
+    assert vec.shape == (2, 2 * torre.cat_dim), "cada categorico aporta cat_dim columnas"
+    assert np.allclose(vec[0], 0.0), "un categorico desconocido aporto un vector no nulo"
+    assert not np.allclose(vec[1], 0.0), "un categorico conocido aporto un vector nulo"
+    # el desconocido tiene que anularse columna por columna, no en bloque
+    mixto = keras.ops.convert_to_numpy(torre._cat_vec(np.array([[4, 0]], dtype=np.int32)))
+    assert not np.allclose(mixto[0, : torre.cat_dim], 0.0)
+    assert np.allclose(mixto[0, torre.cat_dim :], 0.0), "la segunda columna no se anulo"
+
+
+# --- Decision de diseno que explica la tabla de validacion ------------------
+
+def test_lector_desconocido_recibe_el_orden_de_entrada():
+    """NO es un bug: documenta una decision de diseno con consecuencias medidas.
+    Ningun modelo personalizado tiene fallback para un lector que no vio en
+    train -- devuelven los candidatos en el orden de entrada, que el evaluador
+    baraja, o sea un ranking al azar. Por eso CF, Two-Tower y router dan el MISMO
+    NDCG exacto en lectores sin historial (0.1602 en test), y por eso
+    Popularidad gana la tabla de validacion (36,5% de lectores frios).
+
+    Si se agrega un fallback por popularidad, este test tiene que cambiar -- y
+    con el, todas las tablas y la discusion del cold-start de lector."""
+    from src.models.cf_classic import CFClassicRecommender
+
+    cf = CFClassicRecommender(als_factors=2, als_iterations=2)
+    cf.fit(_train_juguete())
+    cand = ["b3", "b1", "b2"]
+    assert cf.rank_topk("lector_nunca_visto", cand, 3) == cand
+
+
+# ---------------------------------------------------------------------------
+# Revision de integridad del 2026-09-21: dos guardas contra ids de lector
+# desalineados entre tablas. Mismo modo de falla que `_verificar_pares`
+# (resultado degenerado sin ningun error), en los dos lugares donde todavia
+# podia pasar en silencio.
+# ---------------------------------------------------------------------------
+
+
+def _parquet_lectores(carpeta, nombre, ids):
+    pd.DataFrame({"id_lector": ids, "id_libro": ["b1"] * len(ids)}).to_parquet(
+        carpeta / f"{nombre}.parquet", index=False)
+
+
+def test_anonimizar_falla_ante_un_estado_mixto(tmp_path, monkeypatch):
+    """Re-correr `preprocessing` despues de seudonimizar reescribe las tablas
+    base con los nombres de usuario reales y deja los splits en L<n>. Antes,
+    anonimizar armaba un mapa nuevo sobre la union: la misma persona recibia
+    dos seudonimos distintos y el mapa original se sobreescribia."""
+    import src.data.anonimizar as an
+
+    monkeypatch.setattr(an, "PROCESSED_DIR", tmp_path)
+    _parquet_lectores(tmp_path, "lectores", ["usuario_ficticio_1", "usuario_ficticio_2"])   # crudos
+    _parquet_lectores(tmp_path, "train", ["L7", "L3"])                     # seudonimizados
+    with pytest.raises(RuntimeError, match="mixto"):
+        an.main()
+    assert not (tmp_path / "_mapa_lectores_NO_PUBLICAR.parquet").exists(), \
+        "escribio un mapa nuevo antes de fallar"
+
+
+def test_anonimizar_no_toca_datos_ya_seudonimizados(tmp_path, monkeypatch):
+    import src.data.anonimizar as an
+
+    monkeypatch.setattr(an, "PROCESSED_DIR", tmp_path)
+    _parquet_lectores(tmp_path, "lectores", ["L1", "L2"])
+    _parquet_lectores(tmp_path, "train", ["L2", "L1"])
+    an.main()
+    assert pd.read_parquet(tmp_path / "train.parquet")["id_lector"].tolist() == ["L2", "L1"]
+
+
+def test_perfil_de_criticas_falla_si_los_lectores_no_matchean(tmp_path, monkeypatch):
+    """`load_user_criticas_profile` le da vector cero al lector sin perfil. Si
+    el cache se construyo antes de seudonimizar, NINGUN lector matchea: la
+    torre de usuario entrena con ceros y el resultado se parece a un empate
+    con la base, que es justo lo que se reporto para esa variante. Tiene que
+    fallar ruidosamente."""
+    import src.models.two_tower as tt
+
+    monkeypatch.setattr(tt, "PROCESSED_DIR", tmp_path)
+    np.save(tmp_path / "perfil_lector_criticas.npy", np.ones((2, 4), dtype=np.float32))
+    pd.DataFrame({"id_lector": ["L1", "L2"]}).to_parquet(
+        tmp_path / "perfil_lector_criticas_index.parquet", index=False)
+
+    perfiles = tt.load_user_criticas_profile({"L2": 0, "L1": 1, "L9": 2})   # 2 de 3: pasa
+    assert perfiles[:2].all() and not perfiles[2].any()
+    with pytest.raises(RuntimeError):
+        tt.load_user_criticas_profile({"usuario_ficticio_1": 0, "usuario_ficticio_2": 1})    # 0 de 2
+
+
+# ---------------------------------------------------------------------------
+# Revision de la implementacion de los modelos (2026-09-21): dos
+# hiperparametros del Two-Tower que se "tunearon" sin que tuvieran efecto.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("list_wise", [False, True])
+def test_l2_del_two_tower_entra_en_la_perdida(list_wise):
+    """BUG del 2026-09-21: `TwoTower.compute_loss` sobrescribe el de Keras y
+    no sumaba los terminos de regularizacion, asi que `l2` no hacia nada
+    (pesos identicos bit a bit con l2=0 y l2=10). El l2=0.001 "tuneado" de la
+    variante de regresion y el eje l2 del experimento 06 no probaron nada."""
+    import keras
+
+    from src.models.two_tower import TwoTower
+
+    keras.utils.set_random_seed(0)
+    m = TwoTower(5, 6, 4, emb_dim=8, l2=1.0, list_wise=list_wise)
+    forma = (8, 3) if list_wise else (8, 1)
+    x = [np.zeros((8, 1), dtype="int32"), np.ones(forma, dtype="int32"),
+         np.ones((*forma[:1], 3, 4) if list_wise else (8, 4), dtype="float32")]
+    y = (np.tile([[1.0, 0.0, 0.0]], (8, 1)) if list_wise else np.full((8,), 7.0)).astype("float32")
+    y_pred = m(x)
+    total = float(keras.ops.convert_to_numpy(m.compute_loss(x, y, y_pred, None)))
+    sin_reg = float(keras.ops.convert_to_numpy(m.loss_fn(y, y_pred)))
+    assert m.losses, "no se registro ningun termino de regularizacion"
+    assert total > sin_reg + 1e-6, "el l2 no entra en la perdida"
+
+
+def test_learning_rate_del_two_tower_se_aplica():
+    """BUG del 2026-09-21: sin `lr_schedule`, el optimizador era el string
+    "adam" y `learning_rate` se ignoraba. El barrido de learning_rate del
+    experimento 06 entreno tres veces con la tasa por defecto."""
+    import keras
+
+    from src.models.two_tower import TwoTowerRecommender
+
+    opt = TwoTowerRecommender(learning_rate=0.0123)._build_optimizer(1000)
+    assert float(keras.ops.convert_to_numpy(opt.learning_rate)) == pytest.approx(0.0123)
+
+
+def test_una_variante_no_se_filtra_a_la_config_final(monkeypatch):
+    """Una corrida de variante no puede contaminar la config final ni pisar los
+    CSV de resultados/. Sin CONFIG_VARIANTE: config final y resultados/. Con
+    ella: sus overrides, SOLO en los modelos que nombra, y resultados/<nombre>/.
+    Un nombre inexistente tiene que fallar, no caer en silencio a la final."""
+    import src.config_final as cfg
+
+    monkeypatch.setitem(cfg.VARIANTES, "_prueba", {"two_tower": {"emb_dim": 7}})
+    final_tt = cfg.CONFIG_FINAL["two_tower"]["emb_dim"]
+    final_cb = cfg.CONFIG_FINAL["content_based"]["ranking"]
+
+    monkeypatch.delenv("CONFIG_VARIANTE", raising=False)
+    assert cfg.crear_modelo("two_tower").emb_dim == final_tt
+    assert cfg.dir_resultados() == cfg.RESULTADOS_DIR
+
+    monkeypatch.setenv("CONFIG_VARIANTE", "_prueba")
+    assert cfg.crear_modelo("two_tower").emb_dim == 7
+    assert cfg.crear_modelo("content_based").ranking == final_cb, "la variante toco otro modelo"
+    destino = cfg.dir_resultados()
+    assert destino == cfg.RESULTADOS_DIR / "_prueba"
+    destino.rmdir()   # dir_resultados la crea; es de este test
+
+    monkeypatch.setenv("CONFIG_VARIANTE", "no_existe")
+    with pytest.raises(ValueError):
+        cfg.crear_modelo("two_tower")
+
+
+def test_la_variante_previa_reproduce_la_tabla_v7(monkeypatch):
+    """`previa` tiene que devolver exactamente la config con la que se corrio la
+    tabla v7 (archivada en resultados/historico/v7/): si no, esos numeros dejan
+    de ser reproducibles."""
+    import src.config_final as cfg
+
+    monkeypatch.setenv("CONFIG_VARIANTE", "previa")
+    assert cfg.crear_modelo("two_tower").l2 == 0.0
+    assert cfg.crear_modelo("content_based").ranking == "rating"

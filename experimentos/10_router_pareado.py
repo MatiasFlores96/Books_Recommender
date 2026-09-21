@@ -42,14 +42,14 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import cargar_datos, crear_modelo, dir_resultados
 from src.evaluation.evaluator import evaluate
 from src.evaluation.metrics import ndcg_at_k, recall_at_k
 from src.models.router import RouterRecommender
 
 SEEDS = [42, 1, 2, 3, 4]
 K = 10
-SALIDA = Path(__file__).resolve().parents[1] / "resultados"
+SALIDA = dir_resultados()
 
 
 def _p(a, b):

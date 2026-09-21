@@ -96,7 +96,11 @@ def evaluate(
         # orden) se movian las metricas de todos los modelos, incluso las de
         # Popularidad, que ni usa el id del lector para puntuar. Con un RNG por
         # usuario, los negativos dependen solo de (seed, lector) y la
-        # evaluacion es invariante al orden y al renombrado.
+        # evaluacion es invariante al orden de las filas. NO al renombrado:
+        # renombrar a un lector cambia SUS negativos, asi que otro juego de
+        # seudonimos da otra muestra (medido 2026-09-21, misma semilla:
+        # +0,0064 de NDCG@10 en Popularidad, -0,0031 en CF). Por eso
+        # anonimizar.py reproduce exactamente los seudonimos publicados.
         # blake2b y no hash(): el hash de strings de Python cambia entre
         # procesos salvo que se fije PYTHONHASHSEED.
         h = hashlib.blake2b(str(id_lector).encode(), digest_size=8).digest()
