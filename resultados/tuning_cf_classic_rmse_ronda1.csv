@@ -1,0 +1,8 @@
+modelo,parametro,valor,rmse,mejora
+cf_classic_rmse,(config actual),-,1.811612516508607,0.0
+cf_classic_rmse,svd_factors,20,1.808890799366356,0.00272171714225089
+cf_classic_rmse,svd_factors,50,1.811612516508607,0.0
+cf_classic_rmse,svd_factors,100,1.809666449857436,0.00194606665117103
+cf_classic_rmse,svd_reg_all,0.05,1.81475922819741,-0.0031467116888030944
+cf_classic_rmse,svd_reg_all,0.1,1.811612516508607,0.0
+cf_classic_rmse,svd_reg_all,0.15,1.8124029246910434,-0.000790408182436364

@@ -27,6 +27,21 @@ CONFIG_FINAL = {
     # La curva llega a un plateau en 2000-10000 (NDCG 0.4392-0.4393, la
     # diferencia entre ellos es ruido); se toma el menor por parsimonia.
     # El 20 era un default nunca tuneado: la baseline estaba subtuneada.
+    # Modelos sumados el 2026-09-21 a pedido del director. Los valores de
+    # partida son los habituales de la literatura; los finales salen del
+    # barrido en validacion (03_tuning.py), igual que el resto.
+    "aleatorio": {},
+    "user_knn": {"k": 300, "shrink": 1000},
+    "baseline_only": {"algoritmo": "baseline"},
+    "pmf": {"algoritmo": "pmf", "n_factors": 20, "n_epochs": 100, "reg_all": 0.3},
+    # NMF SIN sesgos: la variante con sesgos se habia elegido con una sola
+    # semilla (RMSE 1,816) pero con 3 es inestable -- una diverge (2,258). Sin
+    # sesgos: 1,8815 +/- 0,0003, mejor en promedio y el NMF canonico.
+    "nmf": {"algoritmo": "nmf", "n_factors": 30, "n_epochs": 100, "reg_pu": 0.4, "reg_qi": 0.4,
+            "biased": False},
+    "svdpp": {"algoritmo": "svdpp", "n_factors": 20, "n_epochs": 20, "reg_all": 0.1},
+    "bpr_mf": {"factors": 64, "learning_rate": 0.005, "regularization": 0.01, "iterations": 100},
+    "ease": {"lambda_": 2500.0, "valores": "binario"},
     "popularity": {"m": 2000},
     "item_knn": {"k": 2000, "shrink": 1000},
     # CF es el unico modelo cuyos hiperparametros tuneados viven como DEFAULTS
@@ -169,6 +184,26 @@ def crear_modelo(nombre: str, seed: int = 42, **overrides):
         from src.models.popularity import PopularityRecommender
 
         return PopularityRecommender(**cfg)
+    if nombre == "aleatorio":
+        from src.models.aleatorio import AleatorioRecommender
+
+        return AleatorioRecommender(seed=seed, **cfg)
+    if nombre == "user_knn":
+        from src.models.user_knn import UserKNNRecommender
+
+        return UserKNNRecommender(seed=seed, **cfg)
+    if nombre in ("baseline_only", "pmf", "nmf", "svdpp"):
+        from src.models.surprise_models import SurpriseRecommender
+
+        return SurpriseRecommender(seed=seed, **cfg)
+    if nombre == "bpr_mf":
+        from src.models.bpr_mf import BPRMFRecommender
+
+        return BPRMFRecommender(seed=seed, **cfg)
+    if nombre == "ease":
+        from src.models.ease import EASERecommender
+
+        return EASERecommender(seed=seed, **cfg)
     if nombre == "item_knn":
         from src.models.item_knn import ItemKNNRecommender
 
@@ -197,13 +232,12 @@ def crear_modelo(nombre: str, seed: int = 42, **overrides):
 
 
 MODELOS_TABLA_MAESTRA = [
-    "popularity",
-    "content_based",
-    "item_knn",
-    "cf_classic",
-    "neural_cf_regression",
-    "neural_cf_ranking",
-    "two_tower_regression",
-    "two_tower",
-    "router",
+    # ordenados por familia (2026-09-21)
+    "aleatorio", "popularity",                            # sin personalizar
+    "item_knn", "user_knn",                               # vecindad
+    "baseline_only", "pmf", "nmf", "cf_classic",          # factorizacion (cf_classic: SVD para nota, ALS para ranking)
+    "bpr_mf", "ease",                                     # ranking implicito
+    "neural_cf_regression", "neural_cf_ranking",          # neuronales solo con IDs
+    "content_based",                                      # contenido
+    "two_tower_regression", "two_tower", "router",        # modelo propuesto y router
 ]

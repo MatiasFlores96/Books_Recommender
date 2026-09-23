@@ -69,6 +69,13 @@ def _csv(base: str) -> str:
     return f"{base}_parcial.csv" if SOLO else f"{base}.csv"
 
 ETIQUETAS = {
+    "aleatorio": "Aleatorio",
+    "user_knn": "User-kNN",
+    "baseline_only": "BaselineOnly",
+    "pmf": "PMF",
+    "nmf": "NMF",
+    "bpr_mf": "BPR-MF",
+    "ease": "EASE",
     "popularity": "Popularidad",
     "content_based": "Content-based",
     "item_knn": "Item-kNN",
@@ -81,7 +88,8 @@ ETIQUETAS = {
 }
 # Deterministicos: no tiene sentido re-fitearlos por seed, solo varia el
 # evaluador (mismo criterio que 01_tabla_maestra.py).
-SIN_SEED = {"popularity", "content_based", "item_knn"}
+SIN_SEED = {"popularity", "content_based", "item_knn", "aleatorio", "user_knn",
+            "baseline_only", "ease"}
 
 
 def protocolo_a(train, test, universo, seeds):

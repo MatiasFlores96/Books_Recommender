@@ -638,3 +638,127 @@ def test_la_variante_previa_reproduce_la_tabla_v7(monkeypatch):
     monkeypatch.setenv("CONFIG_VARIANTE", "previa")
     assert cfg.crear_modelo("two_tower").l2 == 0.0
     assert cfg.crear_modelo("content_based").ranking == "rating"
+
+
+# ---------------------------------------------------------------------------
+# Modelos sumados el 2026-09-21 (pedido del director). Cada uno se verifica
+# contra su definicion de referencia calculada de otra forma.
+# ---------------------------------------------------------------------------
+
+
+def _train_aleatorio(seed=0, n_u=30, n_i=20, p=0.3):
+    rng = np.random.default_rng(seed)
+    filas = [(f"u{u}", f"b{b}", int(rng.integers(1, 11)))
+             for u in range(n_u) for b in range(n_i) if rng.random() < p]
+    return pd.DataFrame(filas, columns=["id_lector", "id_libro", "rating"]).assign(
+        fecha=pd.Timestamp("2020-01-01"))
+
+
+@pytest.mark.parametrize("valores", ["binario", "rating"])
+def test_ease_coincide_con_la_formula_cerrada(valores):
+    """EASE invierte en el lugar con LAPACK y nunca materializa B. Tiene que dar
+    exactamente x_u B con B = I - P diag(1/diag(P)), P = (X^T X + lambda I)^-1
+    y diag(B) = 0, calculado directo con numpy."""
+    from src.models.ease import EASERecommender
+
+    train = _train_aleatorio()
+    m = EASERecommender(lambda_=5.0, valores=valores)
+    m.fit(train)
+    X = np.zeros((len(m.lector_idx), len(m.libro_idx)))
+    for r in train.itertuples():
+        X[m.lector_idx[r.id_lector], m.libro_idx[r.id_libro]] = (
+            1.0 if valores == "binario" else r.rating)
+    P = np.linalg.inv(X.T @ X + 5.0 * np.eye(X.shape[1]))
+    B = -P / np.diag(P)[None, :]
+    np.fill_diagonal(B, 0.0)
+    libros = list(m.libro_idx)
+    for u in list(m.lector_idx)[:10]:
+        esperado = (X[m.lector_idx[u]] @ B)[[m.libro_idx[b] for b in libros]]
+        assert np.allclose(m._scores(u, libros), esperado, atol=1e-4)
+
+
+def test_user_knn_coincide_con_la_suma_a_mano():
+    from src.models.user_knn import UserKNNRecommender
+
+    m = UserKNNRecommender(k=5, shrink=3.0)
+    m.fit(_train_aleatorio())
+    X = m.X.toarray()
+    nrm = np.linalg.norm(X, axis=1)
+    S = (X @ X.T) / (nrm[:, None] * nrm[None, :] + 3.0)
+    np.fill_diagonal(S, 0.0)
+    for fila in S:                       # conservar los 5 vecinos mas parecidos
+        fila[np.argsort(-fila)[5:]] = 0.0
+    for u in list(m.lector_idx)[:10]:
+        assert np.allclose(m._scores_usuario(u), S[m.lector_idx[u]] @ X, atol=1e-4)
+
+
+@pytest.mark.parametrize("algoritmo,params", [("pmf", {"n_factors": 4}),
+                                              ("nmf", {"n_factors": 4, "biased": True}),
+                                              ("baseline", {}),
+                                              ("svdpp", {"n_factors": 4, "n_epochs": 3})])
+def test_surprise_rankea_con_su_propia_estimacion(algoritmo, params):
+    """El ranking de los modelos de surprise se calcula vectorizado con los
+    parametros aprendidos (predict() libro por libro es inviable en catalogo
+    completo). Tiene que coincidir con la estimacion de la propia libreria."""
+    from src.models.surprise_models import SurpriseRecommender
+
+    m = SurpriseRecommender(algoritmo, **params)
+    m.fit(_train_aleatorio())
+    u, libros = m.lector_idx["u3"], list(m.libro_idx)
+    vec = m._estimar(u, np.array([m.libro_idx[b] for b in libros]))
+    ref = np.array([m.algo.estimate(u, m.libro_idx[b]) for b in libros], dtype=float)
+    assert np.allclose(vec, ref)
+
+
+@pytest.mark.parametrize("clave", ["user_knn", "ease", "bpr_mf", "pmf", "nmf"])
+def test_modelos_nuevos_lector_desconocido_y_libro_desconocido(clave):
+    """Misma decision de diseno que el resto de los personalizados: lector
+    nunca visto -> orden de entrada; libro nunca visto -> al fondo."""
+    from src.config_final import CONFIG_FINAL
+    from src.config_final import crear_modelo
+
+    ajustes = {"user_knn": {"k": 5}, "ease": {"lambda_": 5.0}, "bpr_mf": {"factors": 4, "iterations": 5},
+               "pmf": {"n_factors": 4}, "nmf": {"n_factors": 4}}[clave]
+    m = crear_modelo(clave, **ajustes)
+    m.fit(_train_aleatorio())
+    cand = ["b1", "b2", "libro_nuevo", "b3"]
+    assert m.rank_topk("lector_nunca_visto", cand, 4) == cand
+    assert m.rank_topk("u3", cand, 4)[-1] == "libro_nuevo"
+    assert CONFIG_FINAL[clave] is not None
+
+
+def test_fusion_de_parciales_reemplaza_agrega_y_ordena(tmp_path, monkeypatch):
+    """22_fusionar_parciales: una fila existente se reemplaza, una nueva se
+    agrega, el resto queda intacto y la tabla termina en orden de familia."""
+    import importlib.util
+
+    ruta = Path(__file__).resolve().parents[1] / "experimentos" / "22_fusionar_parciales.py"
+    spec = importlib.util.spec_from_file_location("fusion", ruta)
+    fusion = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fusion)
+
+    pd.DataFrame({"clave": ["cf_classic", "two_tower"], "ndcg": [0.5, 0.6]}).to_csv(
+        tmp_path / "t.csv", index=False)
+    pd.DataFrame({"clave": ["two_tower", "ease"], "ndcg": [0.7, 0.55]}).to_csv(
+        tmp_path / "t_parcial.csv", index=False)
+    fusion.fusionar(tmp_path / "t_parcial.csv")
+    d = pd.read_csv(tmp_path / "t.csv")
+    assert d["clave"].tolist() == ["cf_classic", "ease", "two_tower"], "orden de familia"
+    assert d.set_index("clave").loc["two_tower", "ndcg"] == 0.7, "no reemplazo"
+    assert d.set_index("clave").loc["cf_classic", "ndcg"] == 0.5, "toco una fila ajena"
+    assert not (tmp_path / "t_parcial.csv").exists()
+
+
+def test_aleatorio_no_depende_del_orden_de_entrada():
+    """BUG del 2026-09-22: el Aleatorio devolvia el orden de entrada, que en el
+    protocolo de catalogo completo es el orden del universo (del scraping,
+    correlacionado con la popularidad): recall 10 veces mayor que el azar. Tiene
+    que barajar por su cuenta, de forma reproducible."""
+    from src.models.aleatorio import AleatorioRecommender
+
+    m = AleatorioRecommender(seed=1)
+    cand = [f"b{i}" for i in range(200)]
+    a = m.rank_topk("u1", cand, 10)
+    assert a != cand[:10], "devolvio el orden de entrada"
+    assert a == m.rank_topk("u1", cand, 10), "no es reproducible"
+    assert a != m.rank_topk("u2", cand, 10), "todos los lectores reciben la misma lista"

@@ -1,9 +1,9 @@
 """Costo computacional de cada modelo (2026-09-16).
 
-El capitulo compara nueve modelos por precision y no dice nada de lo que
+El capitulo compara los modelos por precision y no dice nada de lo que
 cuestan. Es la pregunta que hace cualquiera que quiera desplegar esto: el router
-necesita DOS modelos entrenados y DOS inferencias por recomendacion para ganar
-+0.041 de NDCG sobre CF. Vale la pena?
+necesita DOS modelos entrenados y DOS inferencias por recomendacion para ganarle
+a CF en NDCG. Vale la pena?
 
 Se mide lo que decide un despliegue:
   - tiempo de ENTRENAMIENTO (una vez, o cada re-entrenamiento periodico)
@@ -34,13 +34,15 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from src.config_final import MODELOS_TABLA_MAESTRA, cargar_datos, crear_modelo
+from src.config_final import MODELOS_TABLA_MAESTRA, cargar_datos, crear_modelo, dir_resultados
 
 SEED = 42
 N_USUARIOS_INFERENCIA = 50
-SALIDA = Path(__file__).resolve().parents[1] / "resultados"
+SALIDA = dir_resultados()
 
 ETIQUETAS = {
+    "aleatorio": "Aleatorio", "user_knn": "User-kNN", "baseline_only": "BaselineOnly",
+    "pmf": "PMF", "nmf": "NMF", "bpr_mf": "BPR-MF", "ease": "EASE",
     "popularity": "Popularidad", "content_based": "Content-based", "item_knn": "Item-kNN",
     "cf_classic": "CF clasico", "neural_cf_regression": "Neural CF (reg)",
     "neural_cf_ranking": "Neural CF (rank)", "two_tower_regression": "Two-Tower (reg)",
@@ -65,8 +67,9 @@ def contar_parametros(modelo) -> int:
     parecer que content-based y el Two-Tower "aprendieron" 37M de parametros que
     en realidad vienen de un modelo de lenguaje de terceros."""
     total = 0
-    # arrays propios (embeddings aprendidos, matrices de similitud)
-    for attr in ("user_embeddings", "item_embeddings", "user_content_profile", "similitud"):
+    # arrays propios (embeddings aprendidos, matrices de similitud; `P` es la
+    # matriz densa item-item de EASE, la mas pesada de todas)
+    for attr in ("user_embeddings", "item_embeddings", "user_content_profile", "similitud", "P"):
         v = getattr(modelo, attr, None)
         if isinstance(v, np.ndarray):
             total += int(v.size)
@@ -90,12 +93,21 @@ def contar_parametros(modelo) -> int:
             v = getattr(als, f, None)
             if v is not None:
                 total += int(np.asarray(v).size)
-    # surprise SVD (CF, prediccion de rating)
-    svd = getattr(modelo, "svd", None)
-    if svd is not None:
-        for f in ("pu", "qi", "bu", "bi"):
-            v = getattr(svd, f, None)
+    # implicit BPR (BPR-MF): los factores viven en `modelo`
+    bpr = getattr(modelo, "modelo", None)
+    if bpr is not None:
+        for f in ("user_factors", "item_factors"):
+            v = getattr(bpr, f, None)
             if v is not None:
+                total += int(np.asarray(v).size)
+    # surprise: `svd` en CF, `algo` en los modelos de surprise_models.py
+    # (PMF, NMF, BaselineOnly, SVD++). yj es el termino implicito de SVD++.
+    for svd in (getattr(modelo, "svd", None), getattr(modelo, "algo", None)):
+        if svd is None:
+            continue
+        for f in ("pu", "qi", "bu", "bi", "yj"):
+            v = getattr(svd, f, None)
+            if v is not None and np.ndim(v) > 0:
                 total += int(np.asarray(v).size)
     # estadisticas por item (Popularidad) y estructuras de vecindad (item-kNN)
     for attr in ("media_por_libro", "conteo_por_libro", "vecinos", "lector_libros",
@@ -171,7 +183,11 @@ def main():
             d.loc[m, "parametros"] / max(base["parametros"], 1)))
 
     print("\n  La pregunta de despliegue, con los numeros de la tabla maestra:")
-    ndcg = {"CF clasico": 0.5756, "Two-Tower (rank)": 0.6080, "ROUTER": 0.6177}
+    # NDCG de la tabla maestra de test (01_tabla_maestra.py); antes estaban
+    # copiados a mano y habian quedado los de una corrida vieja
+    tm = pd.read_csv(SALIDA / "tabla_maestra.csv").set_index("modelo")["ndcg@10"]
+    ndcg = {"CF clasico": tm["CF clasico"], "Two-Tower (rank)": tm["Two-Tower (ranking)"],
+            "ROUTER": tm["ROUTER"]}
     for m in ["Two-Tower (rank)", "ROUTER"]:
         if m in d.index:
             print("    {:18s} +{:.4f} de NDCG sobre CF, a cambio de {:.1f}x entrenamiento "

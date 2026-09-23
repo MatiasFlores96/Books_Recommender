@@ -27,12 +27,19 @@ from src.evaluation.evaluator import evaluate
 
 # (nombre en la tabla, clave en config_final, tiene seed de entrenamiento)
 MODELOS = [
+    ("Aleatorio", "aleatorio", False),
     ("Popularidad", "popularity", False),
-    ("Content-based (resumen)", "content_based", False),
     ("Item-kNN", "item_knn", False),
+    ("User-kNN", "user_knn", False),
+    ("BaselineOnly", "baseline_only", False),
+    ("PMF", "pmf", True),
+    ("NMF", "nmf", True),
     ("CF clasico", "cf_classic", True),
+    ("BPR-MF", "bpr_mf", True),
+    ("EASE", "ease", False),
     ("Neural CF (regresion)", "neural_cf_regression", True),
     ("Neural CF (ranking)", "neural_cf_ranking", True),
+    ("Content-based (resumen)", "content_based", False),
     ("Two-Tower (regresion)", "two_tower_regression", True),
     ("Two-Tower (ranking)", "two_tower", True),
     ("ROUTER", "router", True),

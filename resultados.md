@@ -5163,3 +5163,371 @@ es exactamente lo que corrió.
   cruce, CF y router terminan casi en el mismo valor. En la dispersión, los
   modelos colaborativos tienen hit frío ≈0 y sus puntos caen juntos.
 - Las celdas "…" y las figuras se completan cuando termine la cadena v8.
+
+### Cadena v8 completa (2026-09-21, 12:57–17:48, todos los pasos sin errores)
+
+**Umbral del router (11, validación):** el 10 se sostiene. El mejor es el 30,
+con +0,0025, dentro del ruido (en la v7 era +0,0021). El umbral 0 (mandar al
+Two-Tower solo los libros sin interacciones) captura el **78%** de la ganancia
+máxima del router sobre CF (en la v7, 89%): con el Two-Tower mejorado en
+libros tibios, conviene cederle algo más que los fríos.
+
+**Calibración (04):** el RMSE del Two-Tower pasa de 5,21 a **2,31** con
+recalibración afín, sin mover el ranking. Sigue siendo ~96% escala.
+
+**Curva de cruce (15) — cambió el punto de cruce:**
+
+| hit@10 | 0 | 1 | 2 | 3-5 | 6-20 | 21-100 | 101+ |
+|---|---|---|---|---|---|---|---|
+| CF | 0,0015 | 0,0039 | 0,0080 | 0,0241 | 0,1403 | **0,4308** | **0,6767** |
+| Two-Tower v7 | 0,2000 | 0,0085 | 0,0265 | 0,0458 | 0,1399 | 0,3324 | 0,5904 |
+| Two-Tower v8 | 0,1793 | 0,0149 | 0,0373 | 0,0524 | **0,1537** | 0,3398 | 0,5925 |
+
+El Two-Tower v8 pierde en frío puro, pero mejora en todos los segmentos tibios.
+Las curvas ahora se cruzan **entre 6-20 y 21-100** (antes, entre 3-5 y 6-20).
+
+**Intervalos por bootstrap (13):**
+
+| Diferencia | v7 | v8 |
+|---|---|---|
+| TT − CF, NDCG | +0,0229 [0,0091; 0,0368] | **+0,0320 [0,0184; 0,0459]** |
+| Router − CF, NDCG | +0,0372 | +0,0392 [0,0310; 0,0477] |
+| Router − TT, NDCG | +0,0142 [0,0048; 0,0236] | +0,0072 **[−0,0021; 0,0166], cruza el cero** |
+| Router − TT, recall | +0,0059 (cruzaba el cero) | −0,0008 (cruza el cero) |
+
+**Lectores según su historial (13):** para los que no tienen historial nada
+cambia (Popularidad 0,6899, los personalizados 0,1602). Con 1 a 5
+interacciones, **el mejor pasa a ser el Two-Tower** (0,5290, contra 0,5107 del
+router y 0,4698 de CF). Desde 6 interacciones lidera el router.
+
+**Robustez temporal (12, ventana 2024, 3 seeds):**
+
+- El Two-Tower le gana a CF en 3/3 (en la v7, 2/3).
+- El router le gana a CF en 3/3.
+- **El router le gana al Two-Tower en 1/3** (en la v7, 3/3).
+- Los patrones de segmento se mantienen: CF gana en cálido y el Two-Tower en
+  frío.
+
+**Síntesis v8:** todo lo que involucra al Two-Tower contra CF se fortaleció:
+H1 10/10, intervalo más alejado del cero, robustez 3/3. La ventaja del router
+sobre el Two-Tower desapareció en las cuatro mediciones (sampleado 0/5,
+catálogo completo p=0,105, intervalo que cruza el cero, robustez 1/3). El
+router sigue superando claramente a CF.
+
+**Pendiente:**
+
+- Actualizar los artifacts: la narrativa del router, los intervalos, la
+  robustez, el umbral, el catálogo completo y las figuras.
+- En el `.md` (que Matt está editando), cambiar la leyenda de la curva de cruce
+  y la nota de versión.
+
+---
+
+## Modelos nuevos y compilación de pruebas (2026-09-21, pedido del director)
+
+El director pidió sumar modelos y mostrar todas las pruebas del Two-Tower.
+
+**Siete modelos nuevos**, bajo la interfaz común y el mismo protocolo:
+
+| Modelo | Familia | Por qué |
+|---|---|---|
+| Aleatorio | sin personalizar | el piso de referencia |
+| User-kNN | vecindad | el espejo de item-kNN: lectores parecidos en vez de libros parecidos |
+| BaselineOnly (`surprise`) | nota | solo sesgos: cuánto del RMSE se explica sin personalizar |
+| PMF (`surprise`) | nota | factorización probabilística (SVD sin sesgos) |
+| NMF (`surprise`) | nota | factorización con factores no negativos |
+| BPR-MF (`implicit`) | ranking | la misma pérdida que el Two-Tower, pero solo con IDs: aísla el aporte del contenido |
+| EASE (Steck, 2019) | ranking | lineal item-item con solución cerrada, de las baselines más fuertes para top-N |
+
+También quedó implementado **SVD++** (opcional: lento en `surprise`).
+
+**EASE en esta máquina.** Hay que invertir una matriz densa de 46 mil × 46 mil
+(8,5 GB en float32). Entra con 32 GB de RAM si se hace así:
+
+- Armar X^T X por bloques, directo sobre una matriz preasignada en orden
+  Fortran.
+- Invertir en el lugar con Cholesky de LAPACK (`spotrf` + `spotri`).
+- Una guarda verifica que LAPACK no copió la matriz; si copiara, la memoria se
+  duplicaría.
+- B no se materializa: como P es simétrica, el score sale directo de P.
+- Medido: ~3,5 min para invertir.
+
+**Verificación contra su referencia**, en datos de juguete:
+
+- EASE contra la fórmula cerrada en numpy: error 2e-7.
+- User-kNN contra la suma a mano: error 2e-6.
+- El ranking vectorizado de los modelos de `surprise` coincide exactamente con
+  su `estimate()`.
+
+Todo queda fijado en 13 tests nuevos (44 en total).
+
+**Tuning:** en curso, en validación (03), con el mismo barrido coordenada a
+coordenada. RMSE para PMF y NMF; NDCG@10 para User-kNN, BPR-MF y EASE.
+
+**Todas las pruebas del Two-Tower:** `informes/pruebas_two_tower.md`, generado
+por `experimentos/23_compilar_pruebas_two_tower.py` a partir de los CSV. Nueve
+familias:
+
+1. Arquitectura
+2. Contenido y críticas
+3. Atributos
+4. Torre del lector
+5. Hiperparámetros
+6. Objetivo
+7. Calibración
+8. Umbral del router
+9. Mezcla lineal
+
+Cada tabla declara su base y su decisión. Solo entran pruebas medidas con el
+protocolo final. Las corridas inválidas (los no-ops de `l2` y `learning_rate`)
+quedan afuera y se reportan sus mediciones válidas del experimento 20.
+
+**Tuning de los modelos nuevos, ronda 1** (validación, 1 seed, coordenada a
+coordenada desde valores habituales de la literatura; CSV en
+`tuning_<modelo>_ronda1.csv`):
+
+| Modelo | Partida | Mejor | Nota |
+|---|---|---|---|
+| User-kNN | 0,3886 | shrink 1000: **0,3908** | en el borde de la grilla |
+| EASE | 0,3927 | λ = 2500: **0,3983** | interior (1000 y 5000 dan menos); con la nota como valor, 0,3546 |
+| BPR-MF | 0,3501 | tasa 0,005: **0,3530** | más iteraciones empeoraban con la tasa de partida |
+| PMF (RMSE) | 2,1005 | 40 épocas: **1,9637**; reg 0,2: 2,0949 | los dos en el borde |
+| NMF (RMSE) | 2,1412 | 30 factores 1,9226, sesgos 1,9324, reg 0,2 ~1,955, 100 épocas 1,9708 | varios ejes a la vez |
+
+Para modelos nuevos no hay config publicada que defender: se toma el mejor
+valor de cada eje, sin el umbral de ruido que se exige para cambiar una config
+adoptada. Pero un óptimo en el borde de la grilla obliga a extenderla, y varios
+ejes que mejoran a la vez obligan a verificar la combinación: ronda 2 para
+User-kNN, PMF, NMF y BPR-MF. EASE queda en λ = 2500.
+
+**Rondas 2 y 3 del tuning de los modelos nuevos (validación):**
+
+- **User-kNN:** k = 300, shrink = 1000. k = 1000 (−0,0050) y shrink = 3000
+  (−0,0019) dan menos, así que queda en el interior.
+- **BPR-MF:** 64 factores, tasa 0,005, reg 0,01, 100 iteraciones. El resto de
+  las variantes da ±0,001 o peor. Queda muy por debajo de ALS (0,3530 contra
+  0,4019).
+- **PMF:** converge con 100 épocas (150 y 250: +0,0005, ruido). Final: 20
+  factores, 100 épocas, reg 0,3 (RMSE 1,8907).
+- **SVD de CF** (épocas y tasa nunca barridas): **la config se sostiene**.
+  40 épocas −0,0055, 100 épocas −0,0286, tasa 0,01 −0,0114, reg 0,2 −0,0047.
+  Por eso **BaselineOnly (solo sesgos) le gana en RMSE de forma genuina**
+  (validación 1,7989 contra 1,8089; test 2,1791 contra 2,1950): con esta
+  sparsity (el libro típico tiene 2 puntuaciones), unos sesgos fuertemente
+  regularizados predicen la nota mejor que los factores latentes. CF y router no
+  se re-corren.
+
+**Primeros resultados en test (5 seeds):**
+
+| Modelo | NDCG@10 | Recall@10 | Hit cálido | NDCG@10 validación |
+|---|---|---|---|---|
+| Aleatorio | 0,1191 | 0,0879 | 0,0625 | 0,1096 |
+| BaselineOnly | 0,3958 | 0,2982 | 0,2046 | 0,2931 |
+| User-kNN | 0,5504 | 0,4301 | 0,2898 | 0,3903 |
+| BPR-MF | 0,4978 | 0,3729 | 0,2653 | 0,3527 |
+| **EASE** | **0,5752** | 0,4479 | **0,3017** | 0,3982 |
+
+EASE empata con CF (0,5756) y tiene el mejor hit cálido de todos. Es la
+baseline más fuerte de la literatura, y el Two-Tower la supera por +0,040.
+
+**PMF y NMF rankean casi como el azar (test NDCG 0,1285 y 0,1174; aleatorio
+0,1191). No es un bug.** Rankear por nota predicha falla en top-N: en PMF, sin
+sesgos, los libros con UNA puntuación reciben notas extremas (de −4,4 a 11,6), y
+los 100 libros con mayor nota predicha tienen mediana de 1 puntuación. El
+ranking lo dominan libros casi desconocidos (Cremonesi, Koren y Turrin, 2010).
+Es el ejemplo más limpio de la tesis de que predecir bien la nota no alcanza
+para recomendar.
+
+**NMF: la config con sesgos era inestable entre semillas.** RMSE en validación
+por semilla: 1,8164 / **2,2581** / 1,8163, porque una diverge. Se había elegido
+con una sola semilla. Sin sesgos: 1,8817 / 1,8811 / 1,8818 (±0,0003), mejor en
+promedio y el NMF canónico. Se adopta sin sesgos y se re-corren sus filas.
+El resto de los modelos nuevos da lo mismo con 3 semillas que en el tuning
+(PMF 1,8907, BPR-MF 0,3527 contra 0,3530).
+
+## Cierre de los 16 modelos (2026-09-22)
+
+### Hallazgo 1 — el Aleatorio no era aleatorio en catálogo completo
+
+`rank_topk` devolvía los candidatos en el orden en que llegaban. En el
+protocolo muestreado no importa, porque el evaluador los baraja. Pero el de
+catálogo completo los pasa en el orden del universo, que viene del scraping y
+está correlacionado con la popularidad. El "azar" recomendaba a todos los
+mismos diez primeros libros del catálogo:
+
+| Aleatorio, catálogo completo | Recall@10 | Cobertura |
+|---|---|---|
+| antes | 0,0025 (12 veces el azar esperado) | 0,05% (24 libros) |
+| después | 0,00002 (4 aciertos en total; se esperaban 3,7) | 16,4% |
+
+**Arreglo:** baraja con su propio RNG, derivado de (semilla, lector) e
+independiente del barajado del evaluador. Queda fijado en un test nuevo,
+`test_aleatorio_no_depende_del_orden_de_entrada` (45 tests, todos pasan). En el
+protocolo muestreado casi no cambia: test 0,1191 → 0,1184, validación 0,1096 →
+0,1136, dentro del ruido. Re-corridos: 01 (test y validación), 09, fusión y 16.
+
+**Consecuencia para "veces sobre el azar".** La unidad pasa a ser el recall
+esperado exacto de un orden aleatorio. Cada relevante cae en el top-10 con
+probabilidad 10/N_u, así que E[recall] es la media de 10/N_u: **0,000205**
+(N_u son los candidatos del lector, con mediana 48.779). El Aleatorio medido
+queda como control, porque con ~3,7 aciertos esperados entre los 878 lectores es
+demasiado ruidoso para usarlo de unidad. Además su recall es bajo aunque acertó
+lo esperado: los 4 aciertos cayeron en lectores con muchos relevantes, donde
+cada acierto pesa poco.
+
+### Hallazgo 2 — el costo contaba 0 parámetros para cinco modelos
+
+`contar_parametros` (experimento 14) solo conocía los atributos de los modelos
+viejos, así que BaselineOnly, PMF, NMF, BPR-MF y EASE daban 0. Se agregaron:
+
+- la matriz `P` de EASE;
+- los factores de `implicit` (BPR-MF);
+- los de `surprise` (`pu`, `qi`, `bu`, `bi`, `yj`).
+
+Además, los NDCG de "la pregunta de despliegue" estaban copiados a mano de una
+corrida vieja (TT 0,6080). Ahora se leen de la tabla maestra, y el script
+escribe en `dir_resultados()` como el resto.
+
+### Hallazgo 3 — la inferencia de CF está inflada por la implementación
+
+CF (ALS) puntúa los candidatos de a uno, en un loop de Python con un producto
+punto por libro: 73,8 ms sobre el catálogo completo. El Two-Tower hace un solo
+producto matriz-vector: 29,8 ms. La diferencia **no es de arquitectura**: ALS
+admite la misma precomputación de vectores de ítem.
+
+Los artifacts atribuían la ventaja del Two-Tower sobre CF a la arquitectura, y
+estaba mal. La comparación arquitectónica correcta es contra Neural CF, cuyo MLP
+se corre por candidato (94,0 ms). No se vectoriza CF porque cambiaría, aunque
+sea en empates de punto flotante, filas ya publicadas. La tabla de costo ya
+aclara que las implementaciones no están optimizadas.
+
+### Tabla final: 16 modelos
+
+Test con 5 seeds y validación con 3; catálogo completo con seed 42. RMSE entre
+paréntesis: modelos de ranking sin calibrar. "—": no predicen la nota.
+
+| Modelo | RMSE | NDCG@10 | Recall@10 | Hit frío | Hit cálido | Puesto test | Puesto validación | NDCG catálogo completo | Puesto catálogo |
+|---|---|---|---|---|---|---|---|---|---|
+| Router | 2,1950 | 0,6179 | 0,5067 | 0,1382 | 0,2792 | 1 | 2 | 0,0295 | 2 |
+| Two-Tower (ranking) | (5,2470) | 0,6149 | 0,5081 | 0,1800 | 0,2678 | 2 | 3 | 0,0251 | 6 |
+| CF clásico | 2,1950 | 0,5756 | 0,4496 | 0,0017 | 0,3005 | 3 | 4 | 0,0260 | 5 |
+| EASE | — | 0,5752 | 0,4479 | 0,0017 | 0,3017 | 4 | 5 | 0,0290 | 3 |
+| Item-kNN | 2,2870 | 0,5533 | 0,4316 | 0,0017 | 0,2896 | 5 | 7 | 0,0260 | 4 |
+| User-kNN | 2,3568 | 0,5504 | 0,4301 | 0,0017 | 0,2898 | 6 | 6 | 0,0244 | 7 |
+| Neural CF (ranking) | (6,5364) | 0,5203 | 0,4147 | 0,0017 | 0,2760 | 7 | 8 | 0,0187 | 9 |
+| BPR-MF | — | 0,4978 | 0,3729 | 0,0017 | 0,2653 | 8 | 9 | 0,0306 | 1 |
+| Popularidad | 2,2363 | 0,4581 | 0,3298 | 0,0000 | 0,2310 | 9 | 1 | 0,0197 | 8 |
+| Neural CF (regresión) | 2,2407 | 0,4100 | 0,3001 | 0,0017 | 0,2103 | 10 | 10 | 0,0093 | 11 |
+| BaselineOnly | **2,1791** | 0,3958 | 0,2982 | 0,0017 | 0,2046 | 11 | 11 | 0,0090 | 12 |
+| Two-Tower (regresión) | 2,2333 | 0,2903 | 0,2143 | 0,1131 | 0,1183 | 12 | 12 | 0,0121 | 10 |
+| Content-based | 2,2388 | 0,2017 | 0,1583 | 0,0720 | 0,1038 | 13 | 13 | 0,0015 | 13 |
+| PMF | 2,2957 | 0,1285 | 0,1222 | 0,0017 | 0,0847 | 14 | 14 | 0,0001 | 15 |
+| Aleatorio | 2,3226 | 0,1184 | 0,0878 | 0,0582 | 0,0643 | 15 | 15 | 0,0002 | 14 |
+| NMF | 2,2987 | 0,0975 | 0,0908 | 0,0017 | 0,0669 | 16 | 16 | 0,0000 | 16 |
+
+### Catálogo completo: BPR-MF primero
+
+- **BPR-MF pasa del 8.º puesto al 1.º**: el mayor salto entre protocolos, y el
+  ejemplo más marcado de la inconsistencia que reportan Krichene y Rendle
+  (2020).
+  - Es una sola semilla y no hay test pareado contra el router (0,0306 contra
+    0,0295), así que no se puede afirmar que lo supere.
+  - Si hace falta, se suman BPR-MF y EASE al test pareado de catálogo completo
+    (experimento 10).
+- **El Two-Tower queda 6.º.** Cuatro baselines lo superan en promedio (BPR-MF,
+  EASE, item-kNN y CF), pero contra CF la diferencia no es significativa
+  (p = 0,731).
+- **El router es el único que está entre los dos primeros en los dos
+  protocolos.**
+- **PMF y NMF quedan por debajo del azar** (NDCG 0,0001 y 0,0000 contra 0,0002
+  del Aleatorio). Su top-10 son libros raros con notas predichas extremas, que
+  nadie lee.
+- **Veces sobre el azar** (recall / 0,000205):
+
+  | Modelo | Veces |
+  |---|---|
+  | BPR-MF | 123 |
+  | Router | 112 |
+  | EASE | 106 |
+  | CF | 99 |
+  | Item-kNN | 96 |
+  | Two-Tower | 90 |
+  | User-kNN | 88 |
+  | Popularidad | 79 |
+  | Content-based | 6 |
+
+### Costo (16 modelos, experimento 14 corrido solo)
+
+| Modelo | Entrenamiento | Inferencia | vs CF | Parámetros | v7 (inferencia) |
+|---|---|---|---|---|---|
+| Aleatorio | 0,0 s | 2,6 ms | 0,04× | — | — |
+| Popularidad | 0,1 s | 27,4 ms | 0,37× | 92.098 | 27,8 ms |
+| Item-kNN | 23,8 s | 100,6 ms | 1,36× | 42.810.665 | 99,2 ms |
+| User-kNN | 2,5 s | 10,6 ms | 0,14× | 3.072.014 | — |
+| BaselineOnly | 1,2 s | 24,7 ms | 0,33× | 56.719 | — |
+| PMF | 7,8 s | 27,0 ms | 0,37× | 1.191.099 | — |
+| NMF | 24,7 s | 27,1 ms | 0,37× | 1.758.289 | — |
+| CF clásico | 2,6 s | 73,8 ms | 1,00× | 1.758.289 | 73,1 ms |
+| BPR-MF | 1,9 s | 15,9 ms | 0,22× | 3.686.735 | — |
+| EASE | 207,0 s | 148,4 ms | 2,01× | 2.120.510.401 | — |
+| Neural CF (regresión) | 21,7 s | 97,3 ms | 1,32× | 2.729.313 | 97,0 ms |
+| Neural CF (ranking) | 25,8 s | 94,0 ms | 1,27× | 2.729.313 | 95,8 ms |
+| Content-based | 1,1 s | 49,8 ms | 0,68× | 914.580 | 106,5 ms |
+| Two-Tower (regresión) | 43,8 s | 30,2 ms | 0,41× | 12.802.304 | 33,2 ms |
+| Two-Tower (ranking) | 286,7 s | 29,8 ms | 0,40× | 12.802.304 | 34,3 ms |
+| Router | 288,6 s | 161,1 ms | 2,18× | 14.560.593 | 167,9 ms |
+
+- **El router sigue siendo el más lento** (161 ms, porque consulta dos modelos).
+  Le sigue EASE (148 ms): para puntuar tiene que leer filas de su matriz de
+  8,5 GB.
+- **EASE es por lejos el más pesado**: 46.049² = 2.121 millones de valores,
+  1.206 veces CF. Crece con el cuadrado del catálogo, así que con un millón de
+  libros ocuparía 4 TB. Item-kNN le sigue con 42,8 millones.
+- **Los más rápidos entre los personalizados** son User-kNN (10,6 ms) y BPR-MF
+  (15,9 ms).
+- **Content-based bajó de 106,5 a 49,8 ms**: el ranking por perfil de la v8 es
+  un solo producto matriz-vector.
+- **Coincidencia de parámetros entre NMF y CF** (1.758.289 los dos). Hay 56.719
+  lectores + libros en train (10.670 + 46.049). NMF guarda 30 factores más los
+  sesgos (31 por fila); CF guarda ALS de 10 factores más SVD de 20 con sesgos
+  (10 + 21).
+- **Los modelos que no cambiaron reproducen los tiempos de v7** dentro del
+  ruido de medir 50 usuarios. La diferencia más grande es la del Two-Tower (13%
+  más rápido), que no puede ser real: su inferencia no cambió.
+
+### Textos corregidos en los artifacts (corto v7, largo v10)
+
+- **"El router encabeza ambos protocolos"**: con 16 modelos es falso. En
+  catálogo completo lo supera BPR-MF.
+- **Content-based, "novedad y diversidad más altas"**: venía de la v7. Con el
+  ranking por perfil (v8) tiene la novedad más alta entre los modelos, pero **la
+  diversidad más baja** (0,331). Al ordenar por parecido con el perfil del
+  lector, sus diez libros se parecen entre sí, en el mismo espacio de embeddings
+  con el que se mide la diversidad. El Aleatorio, que ahora figura como fila de
+  referencia, tiene todavía más novedad (17,47 contra 17,33) y cubre el 16,4% del
+  catálogo.
+- **H3**:
+  - "El Two-Tower lo triplica" pasa a 2,5 veces (hit frío 0,1800 contra
+    0,0720).
+  - El content-based en frío queda apenas sobre el azar (0,0720 contra 0,0582).
+  - En catálogo completo rinde 6 veces el azar, no "una vez".
+- **H1**: con negativos muestreados supera a las 13 baselines (a EASE por
+  +0,0397). Con catálogo completo, cuatro baselines lo superan en promedio.
+- **Two-Tower en catálogo completo, dos números**: 0,0251 en el experimento 09
+  y 0,0248 en el 10, con el mismo seed. Es el no determinismo de torch en CPU,
+  documentado en `two_tower.fit` (~0,003 entre fits idénticos). Se sacaron los
+  números del párrafo del test pareado y queda solo el p-valor.
+- **Costo**:
+  - Tabla de 16 modelos en el artifact corto y de 7 en el largo.
+  - La ventaja del Two-Tower en inferencia se explica contra Neural CF (ver
+    hallazgo 3).
+  - EASE pasa a ser el modelo más pesado.
+- **Cantidad de modelos**: todos los "nueve modelos" pasaron a dieciséis o a
+  "todos los modelos".
+- **Medianas de candidatos**: el "≈ 109" y el "≈ 48.779" de la tabla de
+  protocolos son medianas por lector (100 + 9 positivos; 48.868 − 89 leídos).
+  Ahora se calculan en lugar de estar escritos a mano.
+- **Cita**: la forma correcta es "Ferrari Dacrema et al. (2019)", porque el
+  apellido es compuesto. Corregida en `24_compilar_tuning_baselines.py` y en
+  `informes/tuning_baselines.md`. En entradas viejas de esta bitácora quedó
+  "Dacrema".

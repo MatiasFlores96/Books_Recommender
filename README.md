@@ -77,7 +77,7 @@ Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 
 | Script | Qué produce |
 |---|---|
-| `01_tabla_maestra.py` | tabla principal, 9 modelos × 5 semillas (`--split validation --seeds 3`: la de validación) |
+| `01_tabla_maestra.py` | tabla principal, 16 modelos × 5 semillas (`--split validation --seeds 3`: la de validación) |
 | `02_h1_multiseed.py` | H1 con 10 semillas y Wilcoxon por usuario |
 | `03_tuning.py` | barrido de hiperparámetros de todos los modelos (validación) |
 | `04_calibracion.py` | demuestra que el RMSE de los modelos de ranking es escala |
@@ -96,11 +96,14 @@ Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 | `18_ventana_de_contexto.py` | resumen truncado a 128 tokens contra 512 (validación) |
 | `19_sentimiento_escalar.py` | el sentimiento de las críticas como escalar (validación) |
 | `20_revision_de_modelos.py` | re-validación de lo que encontró la revisión de los modelos (validación) |
-| `21_comparar_candidata.py` | compara lo publicado con una variante candidata, lado a lado |
+| `21_comparar_candidata.py` | compara dos versiones de los resultados (por defecto, v7 archivada contra la actual) |
+| `22_fusionar_parciales.py` | fusiona las filas corridas con `--modelos` en las tablas completas |
+| `23_compilar_pruebas_two_tower.py` | genera `informes/pruebas_two_tower.md` con todas las pruebas del modelo propuesto |
+| `24_compilar_tuning_baselines.py` | genera `informes/tuning_baselines.md` con el tuning de todas las baselines |
 
 ```bash
 python -u experimentos/01_tabla_maestra.py
-python -m pytest tests/ -v                  # 30 invariantes metodológicos
+python -m pytest tests/ -v                  # 45 invariantes metodológicos
 ```
 
 Los scripts largos conviene correrlos con `-u` para ver el avance.
@@ -130,7 +133,7 @@ no como paso reproducible. Todo lo que viene después parte de `data.db`.
 |---|---|
 | `scraping/` | Los 6 scripts de scraping, en orden de ejecución (`00`→`05`) |
 | `src/data/` | Limpieza, splits temporales y seudonimización |
-| `src/models/` | Los 9 modelos, todos bajo la interfaz común de `base.py` |
+| `src/models/` | Los 16 modelos, todos bajo la interfaz común de `base.py` |
 | `src/evaluation/` | Evaluador y métricas — **una sola implementación para todos** |
 | `src/config_final.py` | Fuente única de verdad de la configuración final |
 | `experimentos/` | Scripts que regeneran cada tabla de la tesis |

@@ -54,7 +54,8 @@ GRILLAS = {
         "ndcg@10",
     ),
     "cf_classic_rmse": (
-        {"svd_factors": [20, 50, 100], "svd_reg_all": [0.05, 0.1, 0.15]}, "rmse"
+        # ronda 1 (factores y regularizacion) en tuning_cf_classic_rmse_ronda1.csv
+        {"svd_epochs": [40, 100], "svd_lr": [0.01], "svd_reg_all": [0.2, 0.3]}, "rmse"
     ),
     "item_knn": ({"k": [1000, 2000, 4000], "shrink": [500, 1000, 2000]}, "ndcg@10"),
     "content_based": (
@@ -71,6 +72,22 @@ GRILLAS = {
     ),
     "two_tower_regression": ({"epochs": [5, 10, 20], "l2": [0.001, 0.01]}, "rmse"),
     "router": ({"umbral": [0, 5, 10, 20, 50]}, "ndcg@10"),
+    # Modelos sumados el 2026-09-21 (pedido del director). Mismo protocolo:
+    # barrido coordenada a coordenada alrededor del valor de partida, RMSE
+    # para los que predicen nota y NDCG@10 para los que rankean.
+    # Ronda 2 (alrededor de los ganadores de la ronda 1, archivada en
+    # tuning_<modelo>_ronda1.csv): donde el optimo quedo en el borde de la
+    # grilla, se extiende; donde varios ejes mejoraron a la vez, se verifica
+    # la combinacion.
+    "user_knn": ({"k": [1000], "shrink": [3000]}, "ndcg@10"),
+    "ease": ({"lambda_": [1000.0, 2500.0, 5000.0], "valores": ["rating"]}, "ndcg@10"),
+    "bpr_mf": ({"iterations": [200, 400], "factors": [128], "regularization": [0.003, 0.03],
+                "learning_rate": [0.0025]}, "ndcg@10"),
+    # Ronda 3: PMF seguia mejorando con mas epocas (borde de nuevo) y NMF con
+    # mas regularizacion; el SVD de CF nunca habia barrido epocas ni tasa, y
+    # BaselineOnly (solo sesgos) le ganaba en RMSE.
+    "pmf": ({"n_epochs": [150, 250], "lr_all": [0.01]}, "rmse"),
+    "nmf": ({"reg_pu": [0.6], "reg_qi": [0.6]}, "rmse"),
 }
 # Los modelos de contenido usan la variante "tune" de los embeddings de
 # criticas (pares en train_tune), nunca la de train -- si no, las resenas del

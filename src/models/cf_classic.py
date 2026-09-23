@@ -26,6 +26,8 @@ class CFClassicRecommender(BaseRecommender):
         self,
         svd_factors: int = 20,
         svd_reg_all: float = 0.1,
+        svd_epochs: int = 20,
+        svd_lr: float = 0.005,
         als_factors: int = 10,
         als_iterations: int = 15,
         als_regularization: float = 0.05,
@@ -41,6 +43,12 @@ class CFClassicRecommender(BaseRecommender):
         justo la razon por la que separar validacion importa.)"""
         self.svd_factors = svd_factors
         self.svd_reg_all = svd_reg_all
+        # svd_epochs / svd_lr (2026-09-21): nunca se tunearon (quedaron en los
+        # defaults de surprise, 20 y 0,005). Aparecio al sumar BaselineOnly, que
+        # solo con sesgos predice la nota mejor que este SVD. Los defaults
+        # conservan el comportamiento de las tablas publicadas.
+        self.svd_epochs = svd_epochs
+        self.svd_lr = svd_lr
         self.als_factors = als_factors
         self.als_iterations = als_iterations
         self.als_regularization = als_regularization
@@ -59,7 +67,8 @@ class CFClassicRecommender(BaseRecommender):
         reader = Reader(rating_scale=(1, 10))
         data = Dataset.load_from_df(train[["id_lector", "id_libro", "rating"]], reader)
         trainset = data.build_full_trainset()
-        self.svd = SVD(n_factors=self.svd_factors, reg_all=self.svd_reg_all, random_state=self.seed)
+        self.svd = SVD(n_factors=self.svd_factors, reg_all=self.svd_reg_all, n_epochs=self.svd_epochs,
+                       lr_all=self.svd_lr, random_state=self.seed)
         self.svd.fit(trainset)
 
         # -- implicit: ALS para ranking --

@@ -37,30 +37,30 @@
 <circle cx="498.0" cy="76.7" r="13" fill="transparent" class="hit" data-s="CF clásico" data-x="21-100" data-v="0.5844"/>
 <circle cx="642.0" cy="68.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
 <circle cx="642.0" cy="68.3" r="13" fill="transparent" class="hit" data-s="CF clásico" data-x="101+" data-v="0.6088"/>
-<polyline points="66.0,222.8 210.0,110.2 354.0,78.0 498.0,71.6 642.0,57.7" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="66.0,222.8 210.0,95.8 354.0,70.1 498.0,70.3 642.0,56.0" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="66.0" cy="222.8" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
 <circle cx="66.0" cy="222.8" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="0" data-v="0.1602"/>
-<circle cx="210.0" cy="110.2" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
-<circle cx="210.0" cy="110.2" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="1-5" data-v="0.4872"/>
-<circle cx="354.0" cy="78.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
-<circle cx="354.0" cy="78.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="6-20" data-v="0.5806"/>
-<circle cx="498.0" cy="71.6" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
-<circle cx="498.0" cy="71.6" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="21-100" data-v="0.5994"/>
-<circle cx="642.0" cy="57.7" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
-<circle cx="642.0" cy="57.7" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="101+" data-v="0.6395"/>
-<polyline points="66.0,222.8 210.0,107.1 354.0,70.5 498.0,65.7 642.0,53.8" fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="210.0" cy="95.8" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="210.0" cy="95.8" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="1-5" data-v="0.5290"/>
+<circle cx="354.0" cy="70.1" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="354.0" cy="70.1" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="6-20" data-v="0.6035"/>
+<circle cx="498.0" cy="70.3" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="498.0" cy="70.3" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="21-100" data-v="0.6030"/>
+<circle cx="642.0" cy="56.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="642.0" cy="56.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="101+" data-v="0.6446"/>
+<polyline points="66.0,222.8 210.0,102.1 354.0,68.0 498.0,65.3 642.0,53.9" fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="66.0" cy="222.8" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
 <circle cx="66.0" cy="222.8" r="13" fill="transparent" class="hit" data-s="Router" data-x="0" data-v="0.1602"/>
-<circle cx="210.0" cy="107.1" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
-<circle cx="210.0" cy="107.1" r="13" fill="transparent" class="hit" data-s="Router" data-x="1-5" data-v="0.4960"/>
-<circle cx="354.0" cy="70.5" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
-<circle cx="354.0" cy="70.5" r="13" fill="transparent" class="hit" data-s="Router" data-x="6-20" data-v="0.6023"/>
-<circle cx="498.0" cy="65.7" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
-<circle cx="498.0" cy="65.7" r="13" fill="transparent" class="hit" data-s="Router" data-x="21-100" data-v="0.6163"/>
-<circle cx="642.0" cy="53.8" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
-<circle cx="642.0" cy="53.8" r="13" fill="transparent" class="hit" data-s="Router" data-x="101+" data-v="0.6510"/>
-<text x="653" y="57.8" class="serie" fill="#1baf7a">Router</text>
-<text x="653" y="72.8" class="serie" fill="#eb6834">Two-Tower</text>
-<text x="653" y="87.8" class="serie" fill="#2a78d6">CF clásico</text>
+<circle cx="210.0" cy="102.1" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="210.0" cy="102.1" r="13" fill="transparent" class="hit" data-s="Router" data-x="1-5" data-v="0.5107"/>
+<circle cx="354.0" cy="68.0" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="354.0" cy="68.0" r="13" fill="transparent" class="hit" data-s="Router" data-x="6-20" data-v="0.6096"/>
+<circle cx="498.0" cy="65.3" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="498.0" cy="65.3" r="13" fill="transparent" class="hit" data-s="Router" data-x="21-100" data-v="0.6174"/>
+<circle cx="642.0" cy="53.9" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="642.0" cy="53.9" r="13" fill="transparent" class="hit" data-s="Router" data-x="101+" data-v="0.6506"/>
+<text x="653" y="57.9" class="serie" fill="#1baf7a">Router</text>
+<text x="653" y="72.9" class="serie" fill="#eb6834">Two-Tower</text>
+<text x="653" y="87.9" class="serie" fill="#2a78d6">CF clásico</text>
 <text x="653" y="118.2" class="serie" fill="#eda100">Popularidad</text>
 </svg>

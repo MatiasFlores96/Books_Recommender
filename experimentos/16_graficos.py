@@ -193,12 +193,16 @@ def dispersion(df, w=760, h=380):
     # casi en el mismo lugar. Los destacados conservan su posicion; una etiqueta
     # que choca con otra ya ubicada se sube de a 15 px y se une a su punto con una
     # linea fina, asi se sigue leyendo a que punto pertenece.
-    ubicadas = []
+    # los puntos tambien son obstaculos: una etiqueta no puede taparle el
+    # marcador a otro modelo (con 16 modelos, los colaborativos caen juntos)
+    ubicadas = [(e["cx"] - 9, e["cx"] + 9, e["cy"] + 4) for e in etiquetas]
     for et in sorted(etiquetas, key=lambda e: (-e["prioridad"], e["cx"])):
         ancho = 7.0 * len(et["texto"])
         a, b = (et["x"] - ancho, et["x"]) if et["anchor"] == "end" else (et["x"], et["x"] + ancho)
         y = et["y"]
-        while any(a < b2 and a2 < b and abs(y - y2) < 14 for a2, b2, y2 in ubicadas):
+        propio = (et["cx"] - 9, et["cx"] + 9, et["cy"] + 4)
+        while any(a < b2 and a2 < b and abs(y - y2) < 14
+                  for a2, b2, y2 in ubicadas if (a2, b2, y2) != propio):
             y -= 15
         ubicadas.append((a, b, y))
         if abs(y - et["y"]) > 1:
@@ -242,6 +246,20 @@ def main():
         {c: list(s[c]) for c in s.columns if serie(c)},
         list(s.segmento), "interacciones del lector en entrenamiento", y_max=0.72, id_="lector")
     print("3. cold-start de lector — %s" % list(s.segmento))
+
+    # --- 4. umbral del router (validacion) ---
+    f = RES / "umbral_router.csv"
+    if f.exists():
+        u = pd.read_csv(f)
+        m = u.groupby("umbral", sort=False)["ndcg@10"].mean()
+        nums = [k for k in m.index if str(k).isdigit()]
+        salida["umbral"] = lineas(
+            {"Router": [m[k] for k in nums],
+             "CF clásico": [m["CF solo"]] * len(nums),
+             "Two-Tower": [m["Two-Tower solo"]] * len(nums)},
+            [str(k) for k in nums], "umbral: interacciones del libro en entrenamiento",
+            y_min=0.39, y_max=0.44, fmt="{:.3f}", id_="umbral")
+        print("4. umbral del router — %s" % nums)
 
     SALIDA.write_text("\n\n<!-- ===== -->\n\n".join(
         f"<!-- {k} -->\n{v}" for k, v in salida.items()), encoding="utf-8")
