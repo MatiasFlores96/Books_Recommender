@@ -62,8 +62,14 @@ class HybridRecommender(BaseRecommender):
         als_factors: int = 10,
         als_regularization: float = 0.05,
         criticas_variant: str = "final",
+        cb_ranking: str = "rating",
         seed: int = 42,
     ):
+        """`cb_ranking` (2026-09-23): que puntaje de content-based entra a la
+        mezcla al rankear. "rating" (default, el de las corridas previas) es la
+        nota predicha; "perfil" es la similitud al perfil del lector, el
+        content-based de la configuracion final (CONFIG_FINAL). Con "rating"
+        la mezcla se media contra un content-based distinto del reportado."""
         assert 0.0 <= alpha <= 1.0, alpha
         assert rank_mode in ("rating", "als"), rank_mode
         self.alpha = alpha
@@ -73,7 +79,7 @@ class HybridRecommender(BaseRecommender):
             als_factors=als_factors, als_regularization=als_regularization, seed=seed,
         )
         self.cb = ContentBasedRecommender(
-            content_source=content_source, criticas_variant=criticas_variant
+            content_source=content_source, criticas_variant=criticas_variant, ranking=cb_ranking
         )
 
     def fit(self, train: pd.DataFrame, config: dict | None = None) -> None:
@@ -97,7 +103,9 @@ class HybridRecommender(BaseRecommender):
             # reordenar, no un empate arbitrario via argsort.
             return candidatos[:k]
 
-        cb_scores = self.cb._scores(id_lector, candidatos)
+        # con ranking="perfil", content-based solo usa la similitud al perfil
+        # cuando se le pide el puntaje de ranking (para_ranking=True)
+        cb_scores = self.cb._scores(id_lector, candidatos, para_ranking=self.cb.ranking == "perfil")
 
         if self.rank_mode == "als":
             user_vec = self.cf.als.user_factors[self.cf.lector_idx[id_lector]]

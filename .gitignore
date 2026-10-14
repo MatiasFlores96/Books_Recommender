@@ -29,3 +29,8 @@ logs/
 # usuario reales. NO versionar ni publicar (Ley 25.326) -- ver
 # src/data/anonimizar.py.
 _mapa_lectores_NO_PUBLICAR.parquet
+
+# Respaldo en Word de la tesis: no se versiona (se regenera con
+# python tesis/armar_docx.py desde tesis/borrador.md).
+tesis/borrador_tesis.docx
+tesis/borrador_tesis.pdf

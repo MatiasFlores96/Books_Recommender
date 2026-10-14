@@ -127,15 +127,15 @@ Experimento 04: recalibrar la salida del modelo final (test) sin tocar el orden.
 | afin | 2.3066 | 1.6526 | 0.6097 | sí |
 | isotonica | 2.3291 | 1.6916 | 0.6097 | sí |
 
-**Lectura.** Una transformación lineal de la salida baja el RMSE de más de 5 a 2,31 sin mover una sola posición del ranking: la mayor parte de ese error es escala, no calidad. Lo que queda (2,31 contra 2,20 de CF) sí es real: ordenar bien no implica estimar bien la magnitud de la nota.
+**Lectura.** Una transformación lineal de la salida baja el RMSE de más de 5 a 2,31 sin mover una sola posición del ranking: la mayor parte de ese error es escala, no calidad. Lo que queda (2,31 contra 2,20 de SVD) sí es real: ordenar bien no implica estimar bien la magnitud de la nota.
 
-## 8. Umbral del router
+## 8. Umbral del híbrido conmutado
 
-Experimento 11 (validación, 3 semillas): los libros con hasta *umbral* interacciones en entrenamiento se ordenan con el Two-Tower; el resto, con CF.
+Experimento 11 (validación, 3 semillas): los libros con hasta *umbral* interacciones en entrenamiento se ordenan con el Two-Tower; el resto, con ALS.
 
 | Variante | NDCG@10 |
 |---|---|
-| CF solo | 0.4041 |
+| ALS solo | 0.4041 |
 | Two-Tower solo | 0.4239 |
 | umbral = 0 | 0.4248 |
 | umbral = 5 | 0.4265 |
@@ -146,22 +146,22 @@ Experimento 11 (validación, 3 semillas): los libros con hasta *umbral* interacc
 | umbral = 100 | 0.4253 |
 | umbral = 300 | 0.4251 |
 
-**Lectura.** La curva es plana en un rango amplio: el máximo (umbral 30) supera al umbral adoptado (10) por menos que el ruido. Con el umbral mínimo posible (solo los libros sin ninguna interacción) ya se obtiene la mayor parte de la ganancia del router sobre CF: la ganancia no depende de afinar el umbral, sino de separar el caso estructural de los libros sin historia.
+**Lectura.** La curva es plana en un rango amplio: el máximo (umbral 30) supera al umbral adoptado (10) por menos que el ruido. Con el umbral mínimo posible (solo los libros sin ninguna interacción) ya se obtiene la mayor parte de la ganancia del híbrido sobre ALS: la ganancia no depende de afinar el umbral, sino de separar el caso estructural de los libros sin historia.
 
-## 9. Otra forma de combinar: mezcla lineal de CF y contenido
+## 9. Otra forma de combinar: mezcla lineal de ALS y contenido
 
-Experimento 07: puntaje = α · CF + (1 − α) · content-based. α = 1 es CF puro; α = 0, content-based puro.
+Experimento 26 (validación, 3 semillas), con el content-based de la configuración final (similitud al perfil del lector): puntaje = α · ALS + (1 − α) · content-based, con los dos puntajes normalizados por lector. α = 1 es ALS puro; α = 0, content-based puro.
 
 | α | NDCG@10 | Hit frío | Hit cálido |
 |---|---|---|---|
-| 0.0 | 0.1216 | 0.0694 | 0.0676 |
-| 0.3 | 0.2448 | 0.0105 | 0.1476 |
-| 0.5 | 0.3455 | 0.0103 | 0.2012 |
-| 0.7 | 0.3848 | 0.0103 | 0.2293 |
-| 0.9 | 0.4008 | 0.0103 | 0.2428 |
-| 1.0 | 0.4019 | 0.0103 | 0.2435 |
+| 0.0 | 0.1718 | 0.0804 | 0.0944 |
+| 0.3 | 0.3065 | 0.0115 | 0.1795 |
+| 0.5 | 0.3695 | 0.0114 | 0.2178 |
+| 0.7 | 0.3937 | 0.0114 | 0.2354 |
+| 0.9 | 0.4027 | 0.0114 | 0.2427 |
+| 1.0 | 0.4030 | 0.0114 | 0.2432 |
 
-**Lectura.** Ninguna mezcla supera a CF solo. Promediar los dos puntajes no aprovecha la complementariedad, porque el contenido suma ruido en los libros que CF ya resuelve bien. Aprovecharla exige conmutar según el tipo de libro (el router) o aprender la combinación dentro de un mismo modelo (el Two-Tower).
+**Lectura.** Ninguna mezcla supera a ALS solo: la mejor (α = 0,9) empata con él. Y en cuanto ALS entra en la mezcla, el hit frío cae al nivel de ALS: un libro sin historia recibe el peor puntaje posible de la parte de ALS y queda al fondo de la lista. Promediar los dos puntajes no aprovecha la complementariedad. Aprovecharla exige asignar cada libro al modelo que le corresponde (el híbrido conmutado) o aprender la combinación dentro de un mismo modelo (el Two-Tower).
 
 ---
 

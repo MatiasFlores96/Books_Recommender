@@ -1,0 +1,45 @@
+seccion,estadistica,valor
+3.1,libros en la tabla,136404
+3.1,libros con resumen,48943
+3.1,libros con al menos una puntuacion,51114
+3.1,universo de evaluacion,48868
+3.1,lectores registrados,11345
+3.1,lectores con al menos una puntuacion,10703
+3.1,"puntuaciones unicas (lector, libro)",482415
+3.1,pares del test tambien en la tabla principal,18310
+3.1,criticas,105401
+3.1,libros con critica,25519
+3.1,rango de fechas,2008-02-24 a 2026-09-05
+3.1,mediana de puntuaciones por libro,2.0
+3.1,% de libros con una sola puntuacion,44.7
+3.1,% de interacciones del 1% de libros mas popular,38.8
+3.1,mediana de puntuaciones por lector,9.0
+3.1,maximo de puntuaciones de un lector,2821
+3.1,media de la puntuacion,7.24
+3.1,puntuacion mas frecuente,8
+3.1,% de puntuaciones entre 6 y 10,86.9
+3.1,% de puntuaciones en lotes de 4+ (mismo lector y fecha),61.2
+3.1,dispersion de la matriz de entrenamiento (%),99.91
+3.3,train: periodo,2008-02-24 a 2024-12-31
+3.3,train: interacciones / lectores / libros,461512 / 10675 / 48141
+3.4,"train: protocolo comun, interacciones / lectores / libros",457290 / 10670 / 46049
+3.4,train: % de interacciones conservadas,99.1
+3.3,test: periodo,2025-01-01 a 2026-06-17
+3.3,test: interacciones / lectores / libros,18419 / 884 / 9517
+3.4,"test: protocolo comun, interacciones / lectores / libros",17867 / 878 / 9246
+3.4,test: % de interacciones conservadas,97.0
+3.3,train_tune: periodo,2008-02-24 a 2022-12-31
+3.3,train_tune: interacciones / lectores / libros,430072 / 10041 / 44312
+3.4,"train_tune: protocolo comun, interacciones / lectores / libros",426455 / 10036 / 42412
+3.4,train_tune: % de interacciones conservadas,99.2
+3.3,validation: periodo,2023-01-01 a 2024-12-31
+3.3,validation: interacciones / lectores / libros,31440 / 1739 / 12630
+3.4,"validation: protocolo comun, interacciones / lectores / libros",30835 / 1738 / 12301
+3.4,validation: % de interacciones conservadas,98.1
+3.4,test: % de interacciones sobre libros frios,23.8
+3.4,test: % de lectores sin historia,1.6
+3.4,validation: % de interacciones sobre libros frios,23.7
+3.4,validation: % de lectores sin historia,36.5
+3.4,% de los libros con resumen que entran al universo,99.8
+3.9,"mediana de candidatos, negativos muestreados",109
+3.9,"mediana de candidatos, catalogo completo",48779

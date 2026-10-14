@@ -158,6 +158,33 @@ def test_hibrido_manda_al_fondo_lo_no_puntuable():
     assert out[0] == pytest.approx(0.0) and out[2] == pytest.approx(1.0)
 
 
+def test_hibrido_con_perfil_usa_el_ranking_del_content_based():
+    """Con cb_ranking="perfil", la mezcla lineal tiene que pedirle a
+    content-based su puntaje de RANKING (similitud al perfil), no la nota
+    predicha: si no, se mide contra un content-based distinto del de la
+    configuracion final (2026-09-23)."""
+    from types import SimpleNamespace
+
+    from src.models.hybrid import HybridRecommender
+
+    h = HybridRecommender(alpha=0.0, rank_mode="als", cb_ranking="perfil")
+    assert h.cb.ranking == "perfil"
+    h.cf.lector_idx = {"u1": 0}
+    h.cf.libro_idx = {"b1": 0, "b2": 1}
+    # CF preferiria b1; con alpha=0 manda content-based
+    h.cf.als = SimpleNamespace(user_factors=np.array([[1.0]]), item_factors=np.array([[2.0], [1.0]]))
+    h.cb.libro_idx = {"b1": 0, "b2": 1}
+    pedidos = []
+
+    def falso_scores(id_lector, candidatos, para_ranking=False):
+        pedidos.append(para_ranking)
+        return np.array([0.1, 0.9], dtype=np.float32)
+
+    h.cb._scores = falso_scores
+    assert h.rank_topk("u1", ["b1", "b2"], k=2) == ["b2", "b1"]
+    assert pedidos == [True], "el hibrido no pidio el puntaje de ranking de content-based"
+
+
 # --- BUG 3: fuga temporal via los embeddings de criticas ------------------
 # Las criticas se scrapearon en 2026 y cubrian todo el periodo, incluidas las
 # resenas de las propias interacciones de test: el 22% de las filas de test
@@ -695,7 +722,8 @@ def test_user_knn_coincide_con_la_suma_a_mano():
 @pytest.mark.parametrize("algoritmo,params", [("pmf", {"n_factors": 4}),
                                               ("nmf", {"n_factors": 4, "biased": True}),
                                               ("baseline", {}),
-                                              ("svdpp", {"n_factors": 4, "n_epochs": 3})])
+                                              ("svdpp", {"n_factors": 4, "n_epochs": 3}),
+                                              ("svd", {"n_factors": 4})])
 def test_surprise_rankea_con_su_propia_estimacion(algoritmo, params):
     """El ranking de los modelos de surprise se calcula vectorizado con los
     parametros aprendidos (predict() libro por libro es inviable en catalogo
@@ -708,6 +736,23 @@ def test_surprise_rankea_con_su_propia_estimacion(algoritmo, params):
     vec = m._estimar(u, np.array([m.libro_idx[b] for b in libros]))
     ref = np.array([m.algo.estimate(u, m.libro_idx[b]) for b in libros], dtype=float)
     assert np.allclose(vec, ref)
+
+
+def test_svd_separado_es_el_mismo_svd_de_cf():
+    """La tesis separa CF en SVD (nota) y ALS (ranking) (2026-09-24). La fila
+    SVD solo es "el mismo modelo" si predice exactamente lo mismo que el SVD
+    interno de CF con la configuracion final: si no, su RMSE no se podria
+    presentar como el de CF."""
+    from src.config_final import crear_modelo
+
+    train = _train_aleatorio()
+    svd = crear_modelo("svd", seed=7)
+    cf = crear_modelo("cf_classic", seed=7)
+    svd.fit(train)
+    cf.fit(train)
+    pares = [(u, b) for u in ["u1", "u3", "u5", "desconocido"] for b in list(svd.libro_idx)[:5] + ["nuevo"]]
+    for u, b in pares:
+        assert svd.predict_rating(u, b) == pytest.approx(cf.predict_rating(u, b)), (u, b)
 
 
 @pytest.mark.parametrize("clave", ["user_knn", "ease", "bpr_mf", "pmf", "nmf"])

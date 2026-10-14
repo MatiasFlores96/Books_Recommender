@@ -34,6 +34,7 @@ MODELOS = [
     ("BaselineOnly", "baseline_only", False),
     ("PMF", "pmf", True),
     ("NMF", "nmf", True),
+    ("SVD", "svd", True),
     ("CF clasico", "cf_classic", True),
     ("BPR-MF", "bpr_mf", True),
     ("EASE", "ease", False),

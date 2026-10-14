@@ -42,9 +42,9 @@ SALIDA = dir_resultados()
 
 ETIQUETAS = {
     "aleatorio": "Aleatorio", "user_knn": "User-kNN", "baseline_only": "BaselineOnly",
-    "pmf": "PMF", "nmf": "NMF", "bpr_mf": "BPR-MF", "ease": "EASE",
+    "pmf": "PMF", "nmf": "NMF", "svd": "SVD", "bpr_mf": "BPR-MF", "ease": "EASE",
     "popularity": "Popularidad", "content_based": "Content-based", "item_knn": "Item-kNN",
-    "cf_classic": "CF clasico", "neural_cf_regression": "Neural CF (reg)",
+    "cf_classic": "ALS", "neural_cf_regression": "Neural CF (reg)",
     "neural_cf_ranking": "Neural CF (rank)", "two_tower_regression": "Two-Tower (reg)",
     "two_tower": "Two-Tower (rank)", "router": "ROUTER",
 }
@@ -148,7 +148,10 @@ def main():
 
     filas = []
     for clave in MODELOS_TABLA_MAESTRA:
-        modelo = crear_modelo(clave, seed=SEED)
+        # cf_classic se mide SOLO con ALS: en la tesis su SVD es la fila `svd`
+        # (2026-09-24), y medirlo junto inflaria el costo de ALS
+        extra = {"entrenar_svd": False} if clave == "cf_classic" else {}
+        modelo = crear_modelo(clave, seed=SEED, **extra)
         t0 = time.perf_counter()
         modelo.fit(train)
         t_fit = time.perf_counter() - t0
@@ -172,9 +175,9 @@ def main():
         pd.DataFrame(filas).to_csv(SALIDA / "costo_computacional.csv", index=False)
 
     d = pd.DataFrame(filas).set_index("modelo")
-    base = d.loc["CF clasico"]
+    base = d.loc["ALS"]
     print("\n" + "=" * 78)
-    print("RELATIVO A CF CLASICO (la baseline mas fuerte)\n")
+    print("RELATIVO A ALS (la baseline de ranking de referencia)\n")
     print("  {:18s} {:>12s} {:>14s} {:>14s}".format("modelo", "entrenamiento", "inferencia", "parametros"))
     for m in d.index:
         print("  {:18s} {:11.1f}x {:13.1f}x {:13.1f}x".format(
@@ -186,13 +189,13 @@ def main():
     # NDCG de la tabla maestra de test (01_tabla_maestra.py); antes estaban
     # copiados a mano y habian quedado los de una corrida vieja
     tm = pd.read_csv(SALIDA / "tabla_maestra.csv").set_index("modelo")["ndcg@10"]
-    ndcg = {"CF clasico": tm["CF clasico"], "Two-Tower (rank)": tm["Two-Tower (ranking)"],
+    ndcg = {"ALS": tm["CF clasico"], "Two-Tower (rank)": tm["Two-Tower (ranking)"],
             "ROUTER": tm["ROUTER"]}
     for m in ["Two-Tower (rank)", "ROUTER"]:
         if m in d.index:
-            print("    {:18s} +{:.4f} de NDCG sobre CF, a cambio de {:.1f}x entrenamiento "
+            print("    {:18s} +{:.4f} de NDCG sobre ALS, a cambio de {:.1f}x entrenamiento "
                   "y {:.1f}x inferencia".format(
-                      m, ndcg[m] - ndcg["CF clasico"],
+                      m, ndcg[m] - ndcg["ALS"],
                       d.loc[m, "fit_s"] / base["fit_s"],
                       d.loc[m, "inferencia_ms"] / base["inferencia_ms"]))
     print("\n  Advertencia: CPU de 8 hilos, implementaciones no optimizadas para")

@@ -93,15 +93,6 @@ MODELOS = [
      [filas_03("1", "tuning_user_knn_ronda1.csv", "ndcg@10"), filas_03("2", "tuning_user_knn.csv", "ndcg@10")],
      "El shrink importa: con pocos lectores en común, dos lectores parecen idénticos sin él. Pocos vecinos (100) "
      "pierden mucho. La ronda 2 confirma que k = 300 y shrink = 1000 son un óptimo interior."),
-    ("CF clásico: ALS (ordena)", "ndcg@10", "10 factores, regularización 0,05, 15 iteraciones, alpha = 1",
-     [filas_03("1", "tuning_cf_classic.csv", "ndcg@10", solo="als_"), filas_revision("2", "revision_modelos_als.csv")],
-     "Pocos factores rinden mejor: con esta sparsity, más factores sobreajustan. La ronda 2 barre el peso de la "
-     "confianza (alpha) junto con los factores, dos ejes que la primera no tocaba: nada supera a la configuración "
-     "elegida, y 5 factores (el borde inferior) empeora."),
-    ("CF clásico: SVD (predice la nota)", "rmse", "20 factores, regularización 0,1, 20 épocas, tasa 0,005",
-     [filas_03("1", "tuning_cf_classic_rmse_ronda1.csv", "rmse"), filas_03("2", "tuning_cf_classic_rmse.csv", "rmse")],
-     "Plano en factores y regularización; más épocas o una tasa mayor empeoran (sobreajusta). El SVD está bien "
-     "tuneado, y aun así BaselineOnly, sin factores, predice la nota mejor (ver abajo)."),
     ("PMF", "rmse", "20 factores, 100 épocas, regularización 0,3",
      [filas_03("1", "tuning_pmf_ronda1.csv", "rmse"), filas_03("2", "tuning_pmf_ronda2.csv", "rmse"),
       filas_03("3", "tuning_pmf.csv", "rmse")],
@@ -115,6 +106,15 @@ MODELOS = [
      "verificado con 3 semillas es inestable: una diverge (RMSE 1,816 / 2,258 / 1,816). Sin sesgos es estable "
      "(1,8815 ± 0,0003) y mejor en promedio, así que se elige sin sesgos, que además es el NMF canónico. Con 50 "
      "factores diverge."),
+    ("SVD", "rmse", "20 factores, regularización 0,1, 20 épocas, tasa 0,005",
+     [filas_03("1", "tuning_cf_classic_rmse_ronda1.csv", "rmse"), filas_03("2", "tuning_cf_classic_rmse.csv", "rmse")],
+     "Plano en factores y regularización; más épocas o una tasa mayor empeoran (sobreajusta). El SVD está bien "
+     "tuneado, y aun así BaselineOnly, sin factores, predice la nota mejor (ver abajo)."),
+    ("ALS", "ndcg@10", "10 factores, regularización 0,05, 15 iteraciones, alpha = 1",
+     [filas_03("1", "tuning_cf_classic.csv", "ndcg@10", solo="als_"), filas_revision("2", "revision_modelos_als.csv")],
+     "Pocos factores rinden mejor: con esta sparsity, más factores sobreajustan. La ronda 2 barre el peso de la "
+     "confianza (alpha) junto con los factores, dos ejes que la primera no tocaba: nada supera a la configuración "
+     "elegida, y 5 factores (el borde inferior) empeora."),
     ("BPR-MF", "ndcg@10", "64 factores, tasa 0,005, regularización 0,01, 100 iteraciones",
      [filas_03("1", "tuning_bpr_mf_ronda1.csv", "ndcg@10"), filas_03("2", "tuning_bpr_mf.csv", "ndcg@10")],
      "La tasa por defecto (0,01) era algo alta; con 0,005 mejora apenas, y con más iteraciones sobreajusta. Queda "

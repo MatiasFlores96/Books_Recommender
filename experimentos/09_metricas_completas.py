@@ -74,6 +74,7 @@ ETIQUETAS = {
     "baseline_only": "BaselineOnly",
     "pmf": "PMF",
     "nmf": "NMF",
+    "svd": "SVD",
     "bpr_mf": "BPR-MF",
     "ease": "EASE",
     "popularity": "Popularidad",

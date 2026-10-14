@@ -40,6 +40,11 @@ CONFIG_FINAL = {
     "nmf": {"algoritmo": "nmf", "n_factors": 30, "n_epochs": 100, "reg_pu": 0.4, "reg_qi": 0.4,
             "biased": False},
     "svdpp": {"algoritmo": "svdpp", "n_factors": 20, "n_epochs": 20, "reg_all": 0.1},
+    # SVD con sesgos como modelo propio (2026-09-24): la tesis separa CF en sus
+    # dos partes. Mismos hiperparametros que el SVD de cf_classic (los defaults
+    # tuneados de esa clase), asi que su RMSE es identico al de CF; lo nuevo es
+    # su ranking por nota predicha.
+    "svd": {"algoritmo": "svd", "n_factors": 20, "reg_all": 0.1, "n_epochs": 20, "lr_all": 0.005},
     "bpr_mf": {"factors": 64, "learning_rate": 0.005, "regularization": 0.01, "iterations": 100},
     "ease": {"lambda_": 2500.0, "valores": "binario"},
     "popularity": {"m": 2000},
@@ -192,7 +197,7 @@ def crear_modelo(nombre: str, seed: int = 42, **overrides):
         from src.models.user_knn import UserKNNRecommender
 
         return UserKNNRecommender(seed=seed, **cfg)
-    if nombre in ("baseline_only", "pmf", "nmf", "svdpp"):
+    if nombre in ("baseline_only", "pmf", "nmf", "svdpp", "svd"):
         from src.models.surprise_models import SurpriseRecommender
 
         return SurpriseRecommender(seed=seed, **cfg)
@@ -235,8 +240,10 @@ MODELOS_TABLA_MAESTRA = [
     # ordenados por familia (2026-09-21)
     "aleatorio", "popularity",                            # sin personalizar
     "item_knn", "user_knn",                               # vecindad
-    "baseline_only", "pmf", "nmf", "cf_classic",          # factorizacion (cf_classic: SVD para nota, ALS para ranking)
-    "bpr_mf", "ease",                                     # ranking implicito
+    "baseline_only", "pmf", "nmf", "svd",                 # factorizacion que predice la nota
+    # ranking implicito. cf_classic rankea con ALS (en la tesis se llama "ALS";
+    # su SVD para la nota es la fila "svd", separada el 2026-09-24)
+    "cf_classic", "bpr_mf", "ease",
     "neural_cf_regression", "neural_cf_ranking",          # neuronales solo con IDs
     "content_based",                                      # contenido
     "two_tower_regression", "two_tower", "router",        # modelo propuesto y router

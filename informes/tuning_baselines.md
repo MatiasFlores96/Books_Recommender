@@ -50,56 +50,6 @@ En las tablas, Δ es la mejora respecto del punto de partida de cada ronda (posi
 
 **Lectura.** El shrink importa: con pocos lectores en común, dos lectores parecen idénticos sin él. Pocos vecinos (100) pierden mucho. La ronda 2 confirma que k = 300 y shrink = 1000 son un óptimo interior.
 
-## CF clásico: ALS (ordena)
-
-| Ronda | Parámetro | Valor | NDCG@10 | Δ |
-|---|---|---|---|---|
-| 1 | punto de partida | — | 0.4019 | base |
-| 1 | factores | 10 | 0.4019 | +0.0000 |
-| 1 | factores | 20 | 0.4011 | -0.0008 |
-| 1 | factores | 50 | 0.4001 | -0.0018 |
-| 1 | regularización | 0.01 | 0.4019 | -0.0000 |
-| 1 | regularización | 0.05 | 0.4019 | +0.0000 |
-| 1 | regularización | 0.1 | 0.4018 | -0.0001 |
-| 2 | punto de partida | — | 0.4019 | base |
-| 2 | alpha (peso de la confianza) = 1.0, factores = 5 | — | 0.3886 | -0.0133 |
-| 2 | alpha (peso de la confianza) = 1.0, factores = 20 | — | 0.4011 | -0.0008 |
-| 2 | alpha (peso de la confianza) = 3.0, factores = 5 | — | 0.3908 | -0.0111 |
-| 2 | alpha (peso de la confianza) = 3.0, factores = 10 | — | 0.4013 | -0.0006 |
-| 2 | alpha (peso de la confianza) = 3.0, factores = 20 | — | 0.4034 | +0.0015 |
-| 2 | alpha (peso de la confianza) = 10.0, factores = 5 | — | 0.3875 | -0.0145 |
-| 2 | alpha (peso de la confianza) = 10.0, factores = 10 | — | 0.3990 | -0.0030 |
-| 2 | alpha (peso de la confianza) = 10.0, factores = 20 | — | 0.4012 | -0.0007 |
-| 2 | alpha (peso de la confianza) = 30.0, factores = 5 | — | 0.3805 | -0.0214 |
-| 2 | alpha (peso de la confianza) = 30.0, factores = 10 | — | 0.3887 | -0.0132 |
-| 2 | alpha (peso de la confianza) = 30.0, factores = 20 | — | 0.3905 | -0.0114 |
-
-**Configuración elegida:** 10 factores, regularización 0,05, 15 iteraciones, alpha = 1.
-
-**Lectura.** Pocos factores rinden mejor: con esta sparsity, más factores sobreajustan. La ronda 2 barre el peso de la confianza (alpha) junto con los factores, dos ejes que la primera no tocaba: nada supera a la configuración elegida, y 5 factores (el borde inferior) empeora.
-
-## CF clásico: SVD (predice la nota)
-
-| Ronda | Parámetro | Valor | RMSE | Δ |
-|---|---|---|---|---|
-| 1 | punto de partida | — | 1.8116 | base |
-| 1 | factores | 20 | 1.8089 | +0.0027 |
-| 1 | factores | 50 | 1.8116 | +0.0000 |
-| 1 | factores | 100 | 1.8097 | +0.0019 |
-| 1 | regularización | 0.05 | 1.8148 | -0.0031 |
-| 1 | regularización | 0.1 | 1.8116 | +0.0000 |
-| 1 | regularización | 0.15 | 1.8124 | -0.0008 |
-| 2 | punto de partida | — | 1.8089 | base |
-| 2 | épocas | 40 | 1.8144 | -0.0055 |
-| 2 | épocas | 100 | 1.8375 | -0.0286 |
-| 2 | tasa de aprendizaje | 0.01 | 1.8203 | -0.0114 |
-| 2 | regularización | 0.2 | 1.8136 | -0.0047 |
-| 2 | regularización | 0.3 | 1.8172 | -0.0083 |
-
-**Configuración elegida:** 20 factores, regularización 0,1, 20 épocas, tasa 0,005.
-
-**Lectura.** Plano en factores y regularización; más épocas o una tasa mayor empeoran (sobreajusta). El SVD está bien tuneado, y aun así BaselineOnly, sin factores, predice la nota mejor (ver abajo).
-
 ## PMF
 
 | Ronda | Parámetro | Valor | RMSE | Δ |
@@ -161,6 +111,56 @@ En las tablas, Δ es la mejora respecto del punto de partida de cada ronda (posi
 **Configuración elegida:** 30 factores, 100 épocas, regularización 0,4 y 0,4, **sin sesgos**.
 
 **Lectura.** El punto de partida (los valores por defecto de surprise) era malo: más factores, más épocas y más regularización bajan el RMSE de 2,14 a 1,82. Con sesgos da el mejor valor con la semilla del barrido, pero verificado con 3 semillas es inestable: una diverge (RMSE 1,816 / 2,258 / 1,816). Sin sesgos es estable (1,8815 ± 0,0003) y mejor en promedio, así que se elige sin sesgos, que además es el NMF canónico. Con 50 factores diverge.
+
+## SVD
+
+| Ronda | Parámetro | Valor | RMSE | Δ |
+|---|---|---|---|---|
+| 1 | punto de partida | — | 1.8116 | base |
+| 1 | factores | 20 | 1.8089 | +0.0027 |
+| 1 | factores | 50 | 1.8116 | +0.0000 |
+| 1 | factores | 100 | 1.8097 | +0.0019 |
+| 1 | regularización | 0.05 | 1.8148 | -0.0031 |
+| 1 | regularización | 0.1 | 1.8116 | +0.0000 |
+| 1 | regularización | 0.15 | 1.8124 | -0.0008 |
+| 2 | punto de partida | — | 1.8089 | base |
+| 2 | épocas | 40 | 1.8144 | -0.0055 |
+| 2 | épocas | 100 | 1.8375 | -0.0286 |
+| 2 | tasa de aprendizaje | 0.01 | 1.8203 | -0.0114 |
+| 2 | regularización | 0.2 | 1.8136 | -0.0047 |
+| 2 | regularización | 0.3 | 1.8172 | -0.0083 |
+
+**Configuración elegida:** 20 factores, regularización 0,1, 20 épocas, tasa 0,005.
+
+**Lectura.** Plano en factores y regularización; más épocas o una tasa mayor empeoran (sobreajusta). El SVD está bien tuneado, y aun así BaselineOnly, sin factores, predice la nota mejor (ver abajo).
+
+## ALS
+
+| Ronda | Parámetro | Valor | NDCG@10 | Δ |
+|---|---|---|---|---|
+| 1 | punto de partida | — | 0.4019 | base |
+| 1 | factores | 10 | 0.4019 | +0.0000 |
+| 1 | factores | 20 | 0.4011 | -0.0008 |
+| 1 | factores | 50 | 0.4001 | -0.0018 |
+| 1 | regularización | 0.01 | 0.4019 | -0.0000 |
+| 1 | regularización | 0.05 | 0.4019 | +0.0000 |
+| 1 | regularización | 0.1 | 0.4018 | -0.0001 |
+| 2 | punto de partida | — | 0.4019 | base |
+| 2 | alpha (peso de la confianza) = 1.0, factores = 5 | — | 0.3886 | -0.0133 |
+| 2 | alpha (peso de la confianza) = 1.0, factores = 20 | — | 0.4011 | -0.0008 |
+| 2 | alpha (peso de la confianza) = 3.0, factores = 5 | — | 0.3908 | -0.0111 |
+| 2 | alpha (peso de la confianza) = 3.0, factores = 10 | — | 0.4013 | -0.0006 |
+| 2 | alpha (peso de la confianza) = 3.0, factores = 20 | — | 0.4034 | +0.0015 |
+| 2 | alpha (peso de la confianza) = 10.0, factores = 5 | — | 0.3875 | -0.0145 |
+| 2 | alpha (peso de la confianza) = 10.0, factores = 10 | — | 0.3990 | -0.0030 |
+| 2 | alpha (peso de la confianza) = 10.0, factores = 20 | — | 0.4012 | -0.0007 |
+| 2 | alpha (peso de la confianza) = 30.0, factores = 5 | — | 0.3805 | -0.0214 |
+| 2 | alpha (peso de la confianza) = 30.0, factores = 10 | — | 0.3887 | -0.0132 |
+| 2 | alpha (peso de la confianza) = 30.0, factores = 20 | — | 0.3905 | -0.0114 |
+
+**Configuración elegida:** 10 factores, regularización 0,05, 15 iteraciones, alpha = 1.
+
+**Lectura.** Pocos factores rinden mejor: con esta sparsity, más factores sobreajustan. La ronda 2 barre el peso de la confianza (alpha) junto con los factores, dos ejes que la primera no tocaba: nada supera a la configuración elegida, y 5 factores (el borde inferior) empeora.
 
 ## BPR-MF
 

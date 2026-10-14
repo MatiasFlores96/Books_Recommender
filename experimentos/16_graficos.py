@@ -69,9 +69,9 @@ def svg_suelto(svg: str) -> str:
 # basta que un script escriba la etiqueta distinto para que el grafico falle o,
 # peor, pinte una serie del color de otra.
 SERIE = {
-    "cf":          {"var": "--s1", "etq": "CF clásico"},
+    "cf":          {"var": "--s1", "etq": "ALS"},
     "two-tower":   {"var": "--s2", "etq": "Two-Tower"},
-    "router":      {"var": "--s3", "etq": "Router"},
+    "router":      {"var": "--s3", "etq": "Híbrido conmutado"},
     "popularidad": {"var": "--s4", "etq": "Popularidad"},
 }
 
@@ -82,7 +82,8 @@ def clave(nombre: str) -> str:
     for a, b in [("á","a"),("é","e"),("í","i"),("ó","o"),("ú","u")]:
         n = n.replace(a, b)
     n = n.replace(" (rank)", "").replace(" (reg)", " reg.").strip()
-    return {"cf clasico": "cf"}.get(n, n)
+    # 2026-09-24: en la tesis CF se llama ALS y el router, hibrido conmutado
+    return {"cf clasico": "cf", "als": "cf", "hibrido conmutado": "router"}.get(n, n)
 
 
 def serie(nombre: str):
@@ -100,7 +101,10 @@ def _escala(vals, lo_px, hi_px, lo_v=None, hi_v=None):
 def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
            fmt="{:.2f}", id_="g"):
     """series: dict nombre -> lista de valores, alineada con etiquetas_x."""
-    ml, mr, mt, mb = 66, 118, 30, 52        # margenes: mr deja lugar al label directo
+    # margenes: mr deja lugar al label directo, segun el nombre mas largo (con
+    # "Hibrido conmutado" el margen fijo de 118 lo cortaba)
+    largo = max(len(serie(n)["etq"]) for n in series)
+    ml, mr, mt, mb = 66, max(118, 20 + 8 * largo), 30, 52
     x0, x1, y0, y1 = ml, w - mr, mt, h - mb
     n = len(etiquetas_x)
     px = [x0 + i * (x1 - x0) / max(n - 1, 1) for i in range(n)]
@@ -150,9 +154,9 @@ def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
 
 
 def dispersion(df, w=760, h=380):
-    """hit cálido (x) contra hit frío (y). Nueve modelos: se resalta a los tres
-    que importan y el resto queda en gris -- ocho tonos categoricos para contar
-    una sola historia es justo el error mas comun."""
+    """hit cálido (x) contra hit frío (y). Se resalta a los modelos que importan
+    y el resto queda en gris -- un tono categorico por modelo para contar una
+    sola historia es justo el error mas comun."""
     ml, mr, mt, mb = 66, 24, 26, 54
     x0, x1, y0, y1 = ml, w - mr, mt, h - mb
     sx, _, _ = _escala(df.warm, x0, x1, 0, 0.34)
@@ -172,13 +176,16 @@ def dispersion(df, w=760, h=380):
         x = sx(v)
         o.append(f'<text x="{x:.1f}" y="{y1+20}" text-anchor="middle" class="tick">{v:.2f}</text>')
     o.append(f'<text x="{(x0+x1)/2:.0f}" y="{h-10}" text-anchor="middle" class="axis-title">'
-             'hit@10 en ítems CON historia  →</text>')
+             'hit@10 en libros con historial  →</text>')
     o.append(f'<text x="16" y="{(y0+y1)/2:.0f}" class="axis-title" '
              f'transform="rotate(-90 16 {(y0+y1)/2:.0f})" text-anchor="middle">'
-             'hit@10 en ítems NUEVOS  →</text>')
+             'hit@10 en libros sin historial  →</text>')
 
     etiquetas = []
-    for _, r in df.iterrows():
+    # los destacados se dibujan al final: si no, un punto gris casi en el mismo
+    # lugar los tapa (EASE caia encima de ALS)
+    destacado = df.modelo.map(lambda m: serie(m) is not None)
+    for _, r in df.assign(_dest=destacado).sort_values("_dest", kind="stable").iterrows():
         dest = serie(r.modelo)
         c = f'var({dest["var"]})' if dest else "var(--gris)"
         rad = 7 if dest else 5
@@ -222,8 +229,8 @@ def main():
     d = pd.DataFrame({
         "modelo": a.modelo.str.replace(" (rank)", "", regex=False).str.replace(" (reg)", " reg.", regex=False),
         "cold": a["hitrate@10_cold"], "warm": a["hitrate@10_warm"]})
-    d["modelo"] = d.modelo.replace({"CF clasico": "CF clásico", "ROUTER": "Router"})
-    d["izq"] = d.modelo.isin(["CF clásico", "Item-kNN", "Neural CF", "Router"])
+    d["modelo"] = d.modelo.replace({"CF clasico": "ALS", "ROUTER": "Híbrido conmutado"})
+    d["izq"] = d.modelo.isin(["ALS", "Item-kNN", "Neural CF", "Híbrido conmutado"])
     salida["dispersion"] = dispersion(d)
     print("1. dispersión frío/cálido — %d modelos" % len(d))
 
@@ -254,8 +261,8 @@ def main():
         m = u.groupby("umbral", sort=False)["ndcg@10"].mean()
         nums = [k for k in m.index if str(k).isdigit()]
         salida["umbral"] = lineas(
-            {"Router": [m[k] for k in nums],
-             "CF clásico": [m["CF solo"]] * len(nums),
+            {"Híbrido conmutado": [m[k] for k in nums],
+             "ALS": [m["CF solo"]] * len(nums),
              "Two-Tower": [m["Two-Tower solo"]] * len(nums)},
             [str(k) for k in nums], "umbral: interacciones del libro en entrenamiento",
             y_min=0.39, y_max=0.44, fmt="{:.3f}", id_="umbral")

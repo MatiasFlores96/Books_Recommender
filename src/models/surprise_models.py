@@ -9,8 +9,14 @@
               factores latentes.
 - "svdpp":    SVD++ (Koren, 2008): SVD sesgado + el conjunto de libros que el
               lector puntuo como senal implicita. Lento en surprise.
+- "svd":      SVD con sesgos (Koren, Bell & Volinsky, 2009): est = mu + b_u +
+              b_i + q_i . p_u. Es el MISMO SVD que CF clasico usa para predecir
+              la nota (2026-09-24: la tesis separa CF en sus dos partes, SVD
+              para la nota y ALS para el ranking); con los mismos parametros y
+              semilla da predicciones identicas. Lo nuevo es su ranking por
+              nota predicha, como PMF y NMF.
 
-Los cuatro estan pensados para predecir la nota. Para rankear se ordena por la
+Todos estan pensados para predecir la nota. Para rankear se ordena por la
 nota predicha (misma logica que las variantes de regresion de Neural CF y del
 Two-Tower): se calcula vectorizado con los parametros aprendidos, sin llamar a
 predict() libro por libro (inviable en el catalogo completo).
@@ -30,7 +36,7 @@ from src.models.base import BaseRecommender
 
 class SurpriseRecommender(BaseRecommender):
     def __init__(self, algoritmo: str, seed: int = 42, **params):
-        assert algoritmo in ("pmf", "nmf", "baseline", "svdpp"), algoritmo
+        assert algoritmo in ("pmf", "nmf", "baseline", "svdpp", "svd"), algoritmo
         self.algoritmo = algoritmo
         self.seed = seed
         self.params = params
@@ -40,6 +46,8 @@ class SurpriseRecommender(BaseRecommender):
         p = dict(self.params)
         if self.algoritmo == "pmf":
             return SVD(biased=False, random_state=self.seed, **p)
+        if self.algoritmo == "svd":
+            return SVD(random_state=self.seed, **p)
         if self.algoritmo == "nmf":
             return NMF(random_state=self.seed, **p)
         if self.algoritmo == "svdpp":
@@ -66,6 +74,8 @@ class SurpriseRecommender(BaseRecommender):
             return mu + a.bu[u] + a.bi[items]
         if self.algoritmo == "pmf":
             return a.qi[items] @ a.pu[u]
+        if self.algoritmo == "svd":
+            return mu + a.bu[u] + a.bi[items] + a.qi[items] @ a.pu[u]
         if self.algoritmo == "nmf":
             est = a.qi[items] @ a.pu[u]
             return est + mu + a.bu[u] + a.bi[items] if a.biased else est

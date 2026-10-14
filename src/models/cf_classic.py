@@ -32,6 +32,7 @@ class CFClassicRecommender(BaseRecommender):
         als_iterations: int = 15,
         als_regularization: float = 0.05,
         als_alpha: float = 1.0,
+        entrenar_svd: bool = True,
         seed: int = 42,
     ):
         """Defaults tuneados con `train_tune`/`validation` (2026-09-07, ver
@@ -57,6 +58,11 @@ class CFClassicRecommender(BaseRecommender):
         # pesa lo mismo que un par no observado. El default conserva el
         # comportamiento con el que se corrieron todas las tablas.
         self.als_alpha = als_alpha
+        # entrenar_svd (2026-09-24): la tesis presenta este modelo como DOS, SVD
+        # (nota, fila `svd` aparte) y ALS (ranking). Con False se entrena solo
+        # ALS, para medir su costo sin el del SVD (experimento 14). El ranking
+        # no cambia; predict_rating queda sin SVD y devuelve la media global.
+        self.entrenar_svd = entrenar_svd
         self.seed = seed
         self.media_global = 0.0
 
@@ -64,12 +70,14 @@ class CFClassicRecommender(BaseRecommender):
         self.media_global = float(train["rating"].mean())
 
         # -- surprise: SVD para prediccion de rating --
-        reader = Reader(rating_scale=(1, 10))
-        data = Dataset.load_from_df(train[["id_lector", "id_libro", "rating"]], reader)
-        trainset = data.build_full_trainset()
-        self.svd = SVD(n_factors=self.svd_factors, reg_all=self.svd_reg_all, n_epochs=self.svd_epochs,
-                       lr_all=self.svd_lr, random_state=self.seed)
-        self.svd.fit(trainset)
+        self.svd = None
+        if self.entrenar_svd:
+            reader = Reader(rating_scale=(1, 10))
+            data = Dataset.load_from_df(train[["id_lector", "id_libro", "rating"]], reader)
+            trainset = data.build_full_trainset()
+            self.svd = SVD(n_factors=self.svd_factors, reg_all=self.svd_reg_all, n_epochs=self.svd_epochs,
+                           lr_all=self.svd_lr, random_state=self.seed)
+            self.svd.fit(trainset)
 
         # -- implicit: ALS para ranking --
         lectores = train["id_lector"].unique()
@@ -97,7 +105,9 @@ class CFClassicRecommender(BaseRecommender):
         fallback manual: el SVD sesgado predice media global + sesgo del lector
         (si es conocido) + sesgo del libro (si es conocido), y el producto de
         factores solo cuando conoce a los dos. Ambos desconocidos -> la media
-        global."""
+        global. Sin SVD entrenado (entrenar_svd=False) -> la media global."""
+        if self.svd is None:
+            return self.media_global
         return self.svd.predict(id_lector, id_libro).est
 
     def rank_topk(self, id_lector: str, candidatos: list[str], k: int) -> list[str]:

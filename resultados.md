@@ -5531,3 +5531,431 @@ paréntesis: modelos de ranking sin calibrar. "—": no predicen la nota.
   apellido es compuesto. Corregida en `24_compilar_tuning_baselines.py` y en
   `informes/tuning_baselines.md`. En entradas viejas de esta bitácora quedó
   "Dacrema".
+
+## Totales del dataset corregidos (2026-09-23)
+
+**"500.725 interacciones" contaba dos veces el test.** El número sumaba la
+tabla principal (482.306 filas) y el test congelado (18.419). Pero 18.310 de
+los pares (lector, libro) del test también están en la tabla principal: el
+refresh volvió a traer la actividad de 2025-26, que el split excluye de train.
+
+| Magnitud | Valor |
+|---|---|
+| Puntuaciones únicas (lector, libro), escala 1 a 10, 2008-2026 | **482.415** |
+| Lectores registrados / con al menos una puntuación | 11.345 / 10.703 |
+| Libros en la tabla / con resumen / con al menos una interacción | 136.404 / 48.943 / 51.114 |
+| Universo de evaluación (resumen y al menos una interacción) | 48.868 |
+| Críticas de texto / libros con crítica | 105.401 / 25.519 |
+
+**Distribuciones:**
+
+- Rating: media 7,24, mediana 7, moda 8. El 86,9% de las puntuaciones está
+  entre 6 y 10 (corregido el 2026-09-24: el 86,8% salía de sumar porcentajes
+  redondeados).
+- Interacciones por lector: mediana 9, media 45,1, máximo 2.821.
+- Interacciones por libro: mediana 2, media 9,4, máximo 2.248.
+- El 44,7% de los libros tiene una sola interacción, y el 1% más popular
+  concentra el 38,8% de todas.
+
+No cambia ningún resultado: los splits siempre usaron la tabla principal hasta
+2024 como train y el test congelado como test. Solo cambia el total descriptivo.
+
+**Corregido en:**
+
+- los dos artifacts (corto v8, largo v11);
+- en la portada del largo, además: "Nueve modelos" pasó a "Dieciséis", el
+  recuadro "Modelos 9" a 16, y "el único capaz de recomendar un libro nuevo" a
+  "el único que recomienda con acierto" (content-based también puntúa libros
+  nuevos).
+
+El README ya decía ~482.000.
+
+**Artifact corto (v9): la frase del protocolo común tenía la conclusión
+invertida.** Decía que igualar el filtro "va en contra del modelo propuesto".
+Lo medido el 2026-09-09 (entrada "PROTOCOLO COMÚN") es lo opuesto: la
+asimetría favorecía a los modelos sin contenido, que ganaban hasta 0,006 de
+NDCG@10 con interacciones sobre libros que los de contenido no pueden
+representar. La igualación les elimina esa ventaja. Corregida.
+
+## Notas para la redacción de la tesis (2026-09-23)
+
+Cosas que ya quedaron comprometidas en secciones entregadas y que otra sección
+tiene que cubrir:
+
+- **5.5 (Limitaciones)**: el universo se define con interacciones de todo el
+  período, incluidas las de 2025-26.
+  - Coincide en un 99,8% con los libros que tienen resumen (48.868 de 48.943).
+  - Incluye los libros incorporados después del corte, que forman el segmento
+    frío de test.
+  - Base: entrada del 2026-09-09, hallazgo 4, y la limitación ya redactada en
+    el artifact largo.
+- **4.2 (Resultados en validación)**: el 36,5% de los lectores de validación no
+  tiene historia, contra el 1,6% en test. Eso explica por qué los valores de
+  ambas particiones no se comparan y por qué Popularidad queda primera en
+  validación. La 3.4 remite a la 4.2 para esto.
+- **4.10 (Robustez temporal)**: la 3.3 anuncia la ventana independiente
+  (entrenamiento hasta 2023, test 2024) sin re-tunear.
+
+
+## Mezcla lineal CF + content-based, repetida con la configuración final (2026-09-23)
+
+La prueba del híbrido ponderado (puntaje = α · CF + (1 − α) · content-based)
+estaba medida en el experimento 07 con el content-based que ordenaba por nota
+predicha, no con el final (similitud al perfil). `HybridRecommender` tenía el
+mismo problema: le pedía a content-based la nota predicha aunque el modelo
+estuviera configurado con perfil.
+
+**Cambios:**
+
+- `hybrid.py` suma `cb_ranking`. El valor por defecto conserva el
+  comportamiento anterior.
+- Con `cb_ranking="perfil"`, el híbrido pide el puntaje de ranking.
+- Test nuevo, verificado por mutación. La suite queda en 46 tests.
+- Se re-corrió en `experimentos/26_mezcla_lineal.py`: validación, 3 semillas,
+  ALS para el lado de CF, como en la versión original.
+
+| α (peso de CF) | NDCG@10 | Hit frío | Hit cálido | (07, versión vieja) |
+|---|---|---|---|---|
+| 0,0 (solo content-based) | 0,1718 | 0,0804 | 0,0944 | 0,1216 |
+| 0,3 | 0,3065 | 0,0115 | 0,1795 | 0,2448 |
+| 0,5 | 0,3695 | 0,0114 | 0,2178 | 0,3455 |
+| 0,7 | 0,3937 | 0,0114 | 0,2354 | 0,3848 |
+| 0,9 | 0,4027 | 0,0114 | 0,2427 | 0,4008 |
+| 1,0 (solo CF) | 0,4030 | 0,0114 | 0,2432 | 0,4019 |
+
+**Controles:**
+
+- α = 0 coincide con el content-based solo en validación (0,1725 con 3
+  semillas).
+- α = 1 coincide con CF solo (0,4041), dentro del ruido.
+
+**Conclusión:**
+
+- No cambia: ninguna mezcla supera a CF, y la mejor (α = 0,9) empata con él.
+- Suma un dato: en cuanto α > 0, el hit frío cae al nivel de CF (0,0114).
+  - En la mezcla, un libro sin historia recibe el peor puntaje de la parte de
+    CF (−1 tras la normalización) y queda al fondo.
+  - Es el argumento a favor de conmutar en lugar de promediar.
+
+Queda en la tesis como Tabla 3.6 (sección 3.7) y en el Anexo B
+(`informes/pruebas_two_tower.md`, sección 9, regenerado).
+
+
+## Estadísticas del dataset en un script (2026-09-24)
+
+`experimentos/27_estadisticas_dataset.py` regenera todos los números
+descriptivos del Cap. 3 y los escribe en `resultados/estadisticas_dataset.csv`:
+
+- Tabla 3.1 y los números del 3.1;
+- tablas 3.2 y 3.3;
+- las proporciones de cold-start del 3.4;
+- las medianas de candidatos del 3.9.
+
+Hasta ahora estaban calculados a mano en una sesión. Coinciden todos con lo ya
+redactado salvo uno: el porcentaje de puntuaciones entre 6 y 10 es 86,9%, no
+86,8%. El valor anterior salía de sumar porcentajes ya redondeados, y se
+corrigió en el 3.1.
+
+Datos de la máquina, para el 3.11:
+
+- AMD Ryzen 7 5700X3D, 8 núcleos y 16 hilos;
+- 32 GB de RAM, sin GPU.
+
+Los artifacts dicen "CPU de 8 hilos". El número correcto son 8 núcleos: torch
+usa 8 hilos. Hay que corregirlo cuando se regeneren.
+
+## CF separado en SVD y ALS (2026-09-24, decisión de Matt)
+
+En la tesis, "CF clásico" pasa a ser dos modelos. Eran dos modelos en una sola
+fila, y por eso costaba nombrarlo.
+
+- **SVD** (surprise, con sesgos): predice la nota y ordena por nota predicha,
+  como PMF y NMF.
+  - Es un modelo propio (`svd` en `surprise_models.py` y `CONFIG_FINAL`), con
+    los mismos hiperparámetros que el SVD de `cf_classic`.
+  - Un test fija que sus predicciones son idénticas a las de CF.
+- **ALS** (implicit): es `cf_classic` tal como estaba. Todas sus métricas de
+  ranking siguen igual; va en la familia de ranking implícito, sin RMSE.
+- El híbrido conmutado pasa a ser ALS + Two-Tower, que es lo que siempre fue.
+
+Suite: 48 tests.
+
+**Resultados de SVD** (re-corridos 01 test y validación, 09 y fusión):
+
+| | Test (5 semillas) | Validación (3) |
+|---|---|---|
+| RMSE | 2,1950 (= CF) | 1,8099 (= CF) |
+| MAE | 1,5206 (= CF) | — |
+| NDCG@10 | 0,3695 | 0,2758 |
+| Recall@10 | 0,2787 | — |
+| MAP@10 / MRR | 0,2778 / 0,5542 | — |
+| Hit frío / cálido | 0,0017 / 0,1942 | — |
+| NDCG@10 catálogo completo | 0,0062 (cobertura 0,35%) | — |
+
+**Lectura.**
+
+- Ordenando por nota predicha, SVD queda 12.º de 17 en test.
+- Supera a PMF (0,1285), que es SVD sin sesgos: el sesgo del libro aporta una
+  señal parecida a la popularidad.
+- Queda por debajo de BaselineOnly (0,3958), que tiene solo sesgos: sumarle
+  factores a los sesgos EMPEORA el ranking aunque la nota se prediga casi
+  igual.
+- Es otra instancia de "predecir bien la nota no alcanza para recomendar"
+  (Cremonesi et al., 2010).
+
+**Pendiente por la separación:**
+
+- Los artifacts siguen con 16 modelos y "CF clásico" / "Router".
+- `24_compilar_tuning_baselines.py` todavía rotula "CF clásico: ALS/SVD".
+- `16_graficos.py` rotula "CF clásico".
+- El costo (14) no tiene fila SVD; su entrenamiento está incluido en el de CF.
+
+## Artifacts, gráficos y anexos pasados a 17 modelos (2026-09-30)
+
+**Costo con ALS y SVD separados.** `cf_classic` suma `entrenar_svd` (default
+True). El experimento 14 lo mide con False, así que la fila ALS ya no incluye
+el SVD:
+
+| Modelo | Entrenamiento | Inferencia | Parámetros |
+|---|---|---|---|
+| ALS | 0,6 s | 73,5 ms | 567.190 |
+| SVD | 2,3 s | 25,9 ms | 1.191.099 |
+| (CF junto, antes) | 2,6 s | 73,8 ms | 1.758.289 |
+
+- EASE queda en 3.739 veces los parámetros de ALS; item-kNN, en 75 veces.
+- El híbrido conmutado sigue incluyendo el SVD, que usa para la nota:
+  14.560.593 parámetros.
+- Tiempos: Two-Tower 288,5 s / 33,2 ms; híbrido 286,9 s / 156,1 ms (sigue
+  siendo el más lento); EASE 206,6 s / 150,8 ms.
+
+**Gráficos (16):**
+
+- Rotulados "ALS" e "Híbrido conmutado".
+- La dispersión suma SVD (17 puntos).
+- El margen derecho de los gráficos de líneas ahora depende de la etiqueta
+  más larga; "Híbrido conmutado" quedaba cortado.
+
+**Anexos:**
+
+- 23 (pruebas del Two-Tower): "umbral del híbrido conmutado", "ALS solo",
+  mezcla ALS + content-based, calibración contra SVD.
+- 24 (tuning): secciones "SVD" (después de NMF) y "ALS" (antes de BPR-MF).
+
+**Artifacts (corto v10, largo v12):**
+
+- 17 modelos: SVD en factorización; ALS en ranking implícito, sin RMSE.
+- "catorce baselines".
+- Un paso final renombra CF → ALS y router → híbrido conmutado, solo en el
+  texto visible. Falla si queda alguno.
+- Corrección: los "dieciséis hiperparámetros auditados" del Two-Tower son
+  otro dato y NO pasan a diecisiete.
+- "CPU de 8 hilos" → "CPU de 8 núcleos".
+- Frase vieja corregida: "los cuatro modelos sin contenido devuelven el mismo
+  RMSE frío (2,4561)".
+  - Con 17 modelos son DIEZ los que coinciden: los que devuelven la media
+    global ante un libro desconocido.
+  - SVD y BaselineOnly suman el sesgo del lector y quedan en 2,3716 y 2,3415.
+
+## 2026-09-30 — Sección 4.1: verificaciones al redactar
+
+**El 0.0017 de hit frío de los modelos sin contenido no es señal.**
+
+- Los once modelos que usan solo identificadores dan exactamente
+  0,0016945 de hit@10 frío, con el mismo desvío. Un valor idéntico en
+  modelos distintos tiene que venir del protocolo, no de los modelos.
+- Causa: los 14 lectores de test sin interacciones en train (1,6%).
+  - Estos modelos no pueden puntuarlos: `rank_topk` devuelve los candidatos
+    en su orden de entrada, que el evaluador baraja.
+  - Para esos lectores la lista queda al azar, y algún libro frío cae entre
+    los diez primeros.
+  - Esperado si esos lectores se ordenan al azar: 0,00151. Observado:
+    0,00169 ± 0,00045 (5 semillas).
+- Se descartó la otra explicación posible: ningún lector tiene menos de 10
+  candidatos cálidos.
+- Popularidad da 0: ordena a todos los lectores igual, y los libros fríos
+  (promedio bayesiano = media global) nunca llegan al top 10.
+- Script: scratchpad `frio_lectores.py`.
+
+**PMF: libros con una sola puntuación arriba del ranking.** Re-verificado
+con la configuración final (semilla 42):
+
+- El 43,9% de los libros de train tiene una sola puntuación (44,7% en el
+  dataset completo, sección 3.1).
+- Las predicciones para esos libros van de −6,9 a 15,4. La entrada de
+  2026-09-2x decía −4,4 a 11,6: era otra configuración.
+- Para el lector mediano, la mediana de puntuaciones en train de su top 100
+  es 1.
+- El 35,1% de las predicciones del top 100 cae fuera de [1, 10].
+- Script: scratchpad `pmf_extremos.py`.
+
+**Fuentes de la Tabla 4.1:**
+
+- NDCG@10, Recall@10 y los hit salen de `tabla_maestra.csv`.
+- MAP@10 y MRR salen de `metricas_completas_sampleado.csv`. MAE también
+  (Tabla 4.2).
+- Entre las dos corridas solo difiere BPR-MF: NDCG 0,4978 contra 0,4980,
+  Recall 0,3729 contra 0,3730. El BPR de `implicit` no es determinista con
+  varios hilos. El resto coincide exacto.
+- Diferencias informadas en el texto:
+  - Two-Tower − ALS en Recall@10 = 0,0585 → **0,058** (0,059 salía de
+    restar los valores ya redondeados).
+  - En NDCG@10 = 0,0393.
+- El desvío del NDCG@10 entre semillas va de 0,0008 (content-based) a
+  0,0061 (Two-Tower).
+
+**Figura 4.1 (dispersión, experimento 16):**
+
+- Los puntos destacados se dibujan al final. EASE (gris) tapaba el punto
+  de ALS.
+- Ejes: "libros sin historial" / "libros con historial". Antes decían
+  "ítems NUEVOS" / "ítems CON historia".
+- Los artifacts todavía tienen la versión anterior. Se actualiza con el
+  próximo cambio.
+
+**`tesis/armar_docx.py`:**
+
+- Encabezados de tabla con cursiva: se veían los asteriscos ("*Hit*@10
+  frío", Tabla 3.6).
+- Grupos de filas: solo se combinaba la primera celda vacía. Ahora el grupo
+  entero, centrado verticalmente.
+- Ancho de columnas medido en puntos, con mayúsculas más anchas:
+  "NDCG@10" y "MAP@10" se cortaban en dos líneas.
+
+## 2026-10-01 — Sección 4.2: validación separada por lector (experimento 28)
+
+**Quiénes son los lectores sin historial:**
+
+- Validación tiene 1.738 lectores. 634 no tienen historial en train_tune
+  (36,5%).
+- Son los que puntúan por primera vez en 2023-24 (392 + 242).
+- Desde 2025 solo aparecen 14 lectores nuevos: los 14 sin historial de
+  test.
+
+**Qué reciben de los modelos:**
+
+- Todo modelo personalizado devuelve, ante un lector desconocido, los
+  candidatos en su orden de entrada, que el evaluador baraja.
+- Por eso esos lectores le aportan a todos el mismo NDCG@10 por semilla:
+  0,0850 / 0,0819 / 0,0913 (media 0,0861).
+- Excepciones:
+  - El content-based los ordena por argsort de un puntaje constante:
+    0,0879.
+  - Aleatorio: 0,0903.
+  - Popularidad: 0,3771.
+
+**El NDCG en lectores con historial sale exacto sin re-entrenar:**
+
+- W = (A − f·R) / (1 − f), con A la media de `tabla_maestra_validation`.
+- Verificado evaluando ALS directo: 0,586659 por los dos caminos.
+
+**Resultados con historial:**
+
+- Validación reproduce el orden de test. 15 de 17 modelos quedan en el
+  mismo puesto; Item-kNN y User-kNN se cruzan.
+- Popularidad pasa del 1.º al 9.º puesto, igual que en test.
+- En los 17 modelos, el valor con historial supera al de test por menos de
+  0,02. El máximo es el content-based, +0,0193.
+- Two-Tower − ALS:
+
+  | Lectores | Diferencia |
+  |---|---|
+  | todos (validación) | 0,0198 |
+  | con historial (validación) | 0,0312 |
+  | test | 0,0393 |
+
+  0,0312 × 0,635 = 0,0198: en validación, las diferencias entre modelos
+  personalizados son el 63,5% de las que hay entre los lectores con
+  historial. El ruido de torch también: la relación señal/ruido se
+  conserva.
+
+**Composición, validación contra test:**
+
+| | validación | test |
+|---|---|---|
+| historial mediano | 16 | 88,5 |
+| positivos por lector | 5 | 9 |
+| lectores con más de 100 puntuaciones previas | 24,3% | 45,2% |
+| interacciones sobre libros sin historial | 23,7% | 23,8% |
+
+**Hit frío de los modelos sin contenido (validación):**
+
+- Observado: 0,0114.
+- Esperado solo por los lectores sin historial: 0,0120.
+
+**Supera la entrada del 2026-09-16** ("la composición explica el 89% de
+la brecha"):
+
+- Ese cálculo aplicaba a validación el NDCG por segmento de historial
+  medido en test.
+- El segmento sin historial de test tiene 14 lectores, y para Popularidad
+  el cociente daba −390%.
+- La separación directa es más limpia. Sin los lectores sin historial,
+  validación y test casi coinciden.
+
+**Script y salidas:**
+
+- `experimentos/28_validacion_por_lector.py` (~30 min).
+- `resultados/validacion_por_lector.csv` y `validacion_composicion.csv`.
+
+**Otros cambios:**
+
+- `armar_docx.py`: los epígrafes ya no se parten entre páginas. El de la
+  Tabla 4.3 dejaba dos líneas al pie.
+
+## 2026-10-07 — Ablación del Two-Tower sobre la configuración final (experimento 29, para la 4.6)
+
+Validación, 3 semillas (42, 1, 2). Cada variante saca un componente de la
+configuración FINAL. Las pruebas de la Tabla 3.8, en cambio, eran
+secuenciales, cada una contra la configuración vigente en su momento.
+
+| Variante | NDCG@10 | Δ | Semillas por debajo | Wilcoxon p<0,05 | Hit frío | Hit cálido | NDCG con historial | Δ con historial |
+|---|---|---|---|---|---|---|---|---|
+| final | 0,4239 | — | — | — | 0,1564 | 0,2123 | 0,6179 | — |
+| sin contenido (solo ID) | 0,3750 | −0,0488 | 3/3 | 3/3 | 0,0114 | 0,2289 | 0,5410 | −0,0769 |
+| sin identificador (resumen + género) | 0,3094 | −0,1145 | 3/3 | 3/3 | 0,1161 | 0,1665 | 0,4377 | −0,1802 |
+| sin resumen | 0,4212 | −0,0027 | 3/3 | 1/3 | 0,1574 | 0,2113 | 0,6136 | −0,0043 |
+| sin género | 0,4228 | −0,0011 | 3/3 | 0/3 | 0,1527 | 0,2128 | 0,6161 | −0,0017 |
+| sin autor | 0,4152 | −0,0086 | 3/3 | 3/3 | 0,1141 | 0,2208 | 0,6043 | −0,0136 |
+| sin editorial | 0,4208 | −0,0031 | 3/3 | 1/3 | 0,1498 | 0,2129 | 0,6130 | −0,0049 |
+| sin autor ni editorial | 0,4039 | −0,0199 | 3/3 | 3/3 | 0,0952 | 0,2211 | 0,5865 | −0,0314 |
+| sin dropout de cold-start | 0,4192 | −0,0047 | 3/3 | 3/3 | 0,1365 | 0,2162 | 0,6104 | −0,0074 |
+
+**Lectura:**
+
+- **Todos los componentes suman en promedio:** las 8 variantes quedan por
+  debajo de la final en las 3 semillas.
+- **Son significativos** (Wilcoxon por lector, 3/3) el contenido en conjunto,
+  el identificador, el autor, autor + editorial y el *dropout* de
+  *cold-start*.
+- **Quedan dentro del ruido** el resumen, el género y la editorial por
+  separado.
+- **HALLAZGO: el resumen es redundante con autor y editorial.**
+  - Sin el resumen, el NDCG baja 0,0027 (menos que el ruido de 0,003) y el
+    acierto en libros nuevos no baja (0,1574 contra 0,1564).
+  - La señal de *cold-start* la llevan el autor y la editorial: sin ambos, el
+    hit frío cae de 0,156 a 0,095 (−39%); sin el autor solo, a 0,114.
+  - El resumen sí aporta cuando faltan los dos categóricos: sin autor ni
+    editorial todavía queda 0,095, contra 0,011 sin ningún contenido.
+- **Autor y editorial también se solapan** (NMI 0,652): por separado, la
+  editorial no es significativa y el autor cuesta la mitad que en la Tabla
+  3.8 (−0,0086 contra −0,0169, medido cuando la editorial todavía no estaba).
+- **El contenido cuesta acierto en libros con historial:** sin contenido, el
+  hit cálido SUBE (0,2289 contra 0,2123). Es el mismo compromiso que hay
+  entre el Two-Tower y ALS.
+- **El *dropout* de *cold-start*** cambia 13% de acierto en libros nuevos
+  (0,1365 → 0,1564) por un poco de acierto cálido (0,2162 → 0,2123); el neto
+  es positivo y significativo.
+- **"Sin identificador" mezcla dos cosas:** `ContentOnlyItemTower` tampoco
+  usa autor ni editorial. La caída (−0,1145) combina sacar el ID con sacar
+  los categóricos, y hay que decirlo así en la tesis.
+- **Coherente con la Tabla 3.8:** mismas direcciones y magnitudes del mismo
+  orden (solo ID −0,0539 → −0,0488; solo contenido −0,1086 → −0,1145).
+
+**Pendiente posible:** ver si el resumen ayuda en los libros nuevos de autor
+desconocido (34% de las filas frías). Hace falta re-correr la final y "sin
+resumen" guardando los aciertos por ítem (~40 min).
+
+**Script y salidas:**
+
+- `experimentos/29_ablacion_two_tower.py`; `--resumen` arma la tabla.
+- `resultados/ablacion_two_tower.csv`, `_por_lector.npz` y `_resumen.csv`.

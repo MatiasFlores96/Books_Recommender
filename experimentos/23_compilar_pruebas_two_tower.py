@@ -262,38 +262,42 @@ Experimento 04: recalibrar la salida del modelo final (test) sin tocar el orden.
 
 {tabla(filas, ["Calibración", "RMSE", "MAE", "NDCG@10", "¿Ranking idéntico?"])}
 
-**Lectura.** Una transformación lineal de la salida baja el RMSE de más de 5 a 2,31 sin mover una sola posición del ranking: la mayor parte de ese error es escala, no calidad. Lo que queda (2,31 contra 2,20 de CF) sí es real: ordenar bien no implica estimar bien la magnitud de la nota.
+**Lectura.** Una transformación lineal de la salida baja el RMSE de más de 5 a 2,31 sin mover una sola posición del ranking: la mayor parte de ese error es escala, no calidad. Lo que queda (2,31 contra 2,20 de SVD) sí es real: ordenar bien no implica estimar bien la magnitud de la nota.
 """
 
 
 def seccion_router():
     d = pd.read_csv(RES / "umbral_router.csv")
     m = d.groupby("umbral", sort=False)["ndcg@10"].mean()
-    filas = [[k if isinstance(k, str) and not k.isdigit() else f"umbral = {k}", f4(v)] for k, v in m.items()]
-    return f"""## 8. Umbral del router
+    # nombres de la tesis (2026-09-24): CF -> ALS, router -> hibrido conmutado
+    nombres = {"CF solo": "ALS solo"}
+    filas = [[nombres.get(k, k) if isinstance(k, str) and not k.isdigit() else f"umbral = {k}", f4(v)]
+             for k, v in m.items()]
+    return f"""## 8. Umbral del híbrido conmutado
 
-Experimento 11 (validación, 3 semillas): los libros con hasta *umbral* interacciones en entrenamiento se ordenan con el Two-Tower; el resto, con CF.
+Experimento 11 (validación, 3 semillas): los libros con hasta *umbral* interacciones en entrenamiento se ordenan con el Two-Tower; el resto, con ALS.
 
 {tabla(filas, ["Variante", "NDCG@10"])}
 
-**Lectura.** La curva es plana en un rango amplio: el máximo (umbral 30) supera al umbral adoptado (10) por menos que el ruido. Con el umbral mínimo posible (solo los libros sin ninguna interacción) ya se obtiene la mayor parte de la ganancia del router sobre CF: la ganancia no depende de afinar el umbral, sino de separar el caso estructural de los libros sin historia.
+**Lectura.** La curva es plana en un rango amplio: el máximo (umbral 30) supera al umbral adoptado (10) por menos que el ruido. Con el umbral mínimo posible (solo los libros sin ninguna interacción) ya se obtiene la mayor parte de la ganancia del híbrido sobre ALS: la ganancia no depende de afinar el umbral, sino de separar el caso estructural de los libros sin historia.
 """
 
 
 def seccion_hibrido():
-    m, _ = medias("revalidacion_negativos.csv", "config")
-    filas = []
-    for k in [c for c in m.index if c.startswith("hibrido alpha")]:
-        a = k.split("=")[1]
-        r = m.loc[k]
-        filas.append([a, f4(r["ndcg@10"]), f4(r["hit_cold"]), f4(r["hit_warm"])])
-    return f"""## 9. Otra forma de combinar: mezcla lineal de CF y contenido
+    # 2026-09-23: la mezcla del experimento 07 usaba el content-based que
+    # ordenaba por nota predicha; se repitio con el de la configuracion final
+    # (experimento 26). Solo se reporta esta.
+    d = pd.read_csv(RES / "mezcla_lineal_cf_cb.csv")
+    m = d.groupby("alpha").mean(numeric_only=True)
+    filas = [[f"{a:.1f}", f4(r["ndcg@10"]), f4(r["hitrate@10_cold"]), f4(r["hitrate@10_warm"])]
+             for a, r in m.iterrows()]
+    return f"""## 9. Otra forma de combinar: mezcla lineal de ALS y contenido
 
-Experimento 07: puntaje = α · CF + (1 − α) · content-based. α = 1 es CF puro; α = 0, content-based puro.
+Experimento 26 (validación, {d.seed.nunique()} semillas), con el content-based de la configuración final (similitud al perfil del lector): puntaje = α · ALS + (1 − α) · content-based, con los dos puntajes normalizados por lector. α = 1 es ALS puro; α = 0, content-based puro.
 
 {tabla(filas, ["α", "NDCG@10", "Hit frío", "Hit cálido"])}
 
-**Lectura.** Ninguna mezcla supera a CF solo. Promediar los dos puntajes no aprovecha la complementariedad, porque el contenido suma ruido en los libros que CF ya resuelve bien. Aprovecharla exige conmutar según el tipo de libro (el router) o aprender la combinación dentro de un mismo modelo (el Two-Tower).
+**Lectura.** Ninguna mezcla supera a ALS solo: la mejor (α = 0,9) empata con él. Y en cuanto ALS entra en la mezcla, el hit frío cae al nivel de ALS: un libro sin historia recibe el peor puntaje posible de la parte de ALS y queda al fondo de la lista. Promediar los dos puntajes no aprovecha la complementariedad. Aprovecharla exige asignar cada libro al modelo que le corresponde (el híbrido conmutado) o aprender la combinación dentro de un mismo modelo (el Two-Tower).
 """
 
 
