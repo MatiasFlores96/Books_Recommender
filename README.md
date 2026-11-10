@@ -1,8 +1,8 @@
 # Sistema de recomendación de libros — Tesis de Maestría en Ciencia de Datos
 
 Comparación de sistemas de recomendación sobre un dataset propio en español,
-scrapeado de quelibroleo.com (48.943 libros con metadata, 11.345 lectores,
-~482.000 valoraciones y ~105.000 críticas de texto).
+scrapeado de quelibroleo.com: 136.404 libros (48.943 con resumen editorial),
+11.345 lectores, ~482.000 valoraciones y ~105.000 críticas de texto.
 
 El hallazgo central es que **ALS y el modelo Two-Tower son complementarios
 de forma medible**: se reparten el catálogo según cuánta evidencia
@@ -19,9 +19,10 @@ percentiles de los dos en el resto, supera a ambos.
   esos CSV, sin los datos: `16` dibuja los gráficos, `25` la Figura 3.2, y
   `32` y `34` arman las Tablas 4.5 a 4.16 y las de los anexos. Todo eso se
   escribe en `informes/`, que no se versiona.
-- **Los comentarios del código** citan a veces `resultados.md` o versiones
-  anteriores de `resultados/historico/`: son la bitácora de trabajo y los
-  resultados intermedios, que no se publican.
+- **Los comentarios del código** citan a veces `resultados.md`, versiones
+  anteriores de `resultados/historico/` o secciones del plan de trabajo
+  original, con sus hipótesis H1 a H4. Son materiales de trabajo que no se
+  publican; la tesis no usa esa numeración de hipótesis.
 - **Para correr algo:** «Instalación» y «Reproducir los resultados», más
   abajo.
 

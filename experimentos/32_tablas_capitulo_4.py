@@ -336,6 +336,8 @@ def composicion_ventana_2024():
     sys.path.insert(0, str(RAIZ))
     from src.data.splitting import robustness_split
     proc = RAIZ / "data" / "processed"
+    if not (proc / "interacciones.parquet").exists():
+        return "(necesita data/processed, que no se publica)"
     train, test = robustness_split(pd.read_parquet(proc / "interacciones.parquet"),
                                    train_hasta_anio=2023, test_anios=(2024, 2024))
     con_emb = set(pd.read_parquet(proc / "embeddings_resumen_index.parquet")["id_libro"])
