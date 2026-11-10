@@ -19,7 +19,7 @@ COMMIT_MSG.txt
 Informe_Resultados_Tesis.docx
 
 # Salida cruda de las corridas exploratorias de desarrollo. No es parte del
-# entregable: lo consolidado vive en resultados.md y en resultados/.
+# entregable: lo consolidado vive en resultados/.
 # (Los CSV de resultados/ SI se versionan: son la evidencia detras de las
 # tablas de la tesis y cada uno cuesta horas de computo.)
 logs/
@@ -30,16 +30,21 @@ logs/
 # src/data/anonimizar.py.
 _mapa_lectores_NO_PUBLICAR.parquet
 
-# Respaldo en Word de la tesis: no se versiona (se regenera con
-# python tesis/armar_docx.py desde tesis/borrador.md).
-tesis/borrador_tesis.docx
-tesis/borrador_tesis.pdf
-tesis/borrador_google.html
-
-# Versiones del documento de Matt con cambios marcados (se entregan por chat, no se versionan)
-tesis/entregas/
-
-# Muestra de 5.000 criticas con su texto completo, que escribe
-# notebooks/validacion_criticas_h4.py. Son textos de terceros: no se versiona
-# (su resultado esta en resultados.md, 2026-08-31).
-notebooks/criticas_sentimiento_sample.csv
+# Material de trabajo que no se publica; queda en la copia local (2026-11-09):
+# - resultados.md: la bitacora de hallazgos;
+# - informes/: las figuras y tablas de la tesis, que se regeneran desde los
+#   CSV de resultados/ con los experimentos 16, 25, 32 y 34, y fichas de trabajo;
+# - tesis/: el borrador en markdown y las herramientas que arman el documento;
+# - notebooks/: la exploracion inicial, con una muestra de criticas que guarda
+#   su texto completo (textos de terceros);
+# - resultados/graficos.html, que regenera el experimento 16;
+# - las versiones anteriores de los resultados, salvo la v7, que usan una
+#   prueba y el experimento 21.
+/resultados.md
+/informes/
+/tesis/
+/notebooks/
+resultados/graficos.html
+resultados/historico/*
+!resultados/historico/v7/
+!resultados/historico/LEEME.md

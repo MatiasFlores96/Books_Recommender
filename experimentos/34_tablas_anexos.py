@@ -567,6 +567,7 @@ def main():
     textos = {}
     tablas = [t(textos) for t in (tabla_a1, tabla_a2, tabla_a3, tabla_b1, tabla_b2, tabla_b3, tabla_b4, tabla_b5,
                                   tabla_b6)]
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)  # informes/ no se versiona
     SALIDA.write_text("# Tablas de los Anexos A y B\n\nGenerado por experimentos/34_tablas_anexos.py. No editar a "
                       "mano.\n\n" + "\n\n".join(tablas) + "\n", encoding="utf-8")
     for k, v in textos.items():

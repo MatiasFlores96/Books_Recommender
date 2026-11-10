@@ -1,7 +1,7 @@
 """Tablas de las secciones 4.4 a 4.11 de la tesis (2026-10-13).
 
 Cada tabla se arma a partir de los CSV de resultados/, sin valores tipeados a
-mano, en el formato del borrador (tesis/borrador.md): una linea "::tabla" con
+mano, en el formato del borrador de la tesis: una linea "::tabla" con
 el epigrafe y la tabla en markdown. En las filas agrupadas, la primera celda
 queda vacia en las filas siguientes del grupo.
 
@@ -392,6 +392,7 @@ def main():
                                   tabla_4_12, tabla_4_13, tabla_4_14, tabla_4_15, tabla_4_16)]
     faltan = [f"Tabla 4.{i}" for i, t in zip(range(5, 17), tablas) if t is None]
     cuerpo = "\n\n".join(t for t in tablas if t is not None)
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)  # informes/ no se versiona
     SALIDA.write_text("# Tablas del Capítulo 4 (secciones 4.4 a 4.11)\n\nGenerado por "
                       "experimentos/32_tablas_capitulo_4.py. No editar a mano.\n\n" + cuerpo + "\n", encoding="utf-8")
     for k, v in textos.items():

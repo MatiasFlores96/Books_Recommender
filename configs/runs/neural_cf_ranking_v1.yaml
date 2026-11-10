@@ -1,6 +1,0 @@
-experiment_group: baseline_comparison
-run_id: neural_cf_ranking_v1
-model: neural_cf
-objetivo: ranking
-save_model: false
-seed: 42

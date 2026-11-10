@@ -1,9 +1,0 @@
-experiment_group: two_tower_ablations
-run_id: two_tower_csdrop05
-model: two_tower
-content_source: criticas_texto
-emb_dim: 64
-cs_drop: 0.5
-epochs: 5
-save_model: false
-seed: 42

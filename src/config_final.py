@@ -3,7 +3,7 @@
 Antes de este modulo la config final vivia duplicada en cuatro lugares (el
 yaml, el script de multi-seed, los defaults de router.py y scripts sueltos),
 que es exactamente como se desincronizan los experimentos. Todo script de
-`experimentos/` y `experiment.py` construyen los modelos desde aca.
+`experimentos/` construye los modelos desde aca.
 
 PROTOCOLO COMUN (2026-09-09, decision con Matt): todos los modelos entrenan
 y se evaluan sobre el subconjunto de libros que TODOS pueden representar --

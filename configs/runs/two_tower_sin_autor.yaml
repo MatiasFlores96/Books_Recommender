@@ -1,7 +1,0 @@
-# Ablation: config final SIN el embedding de autor (mide su aporte).
-experiment_group: ablation
-run_id: two_tower_sin_autor
-model: two_tower
-use_autor: false
-save_model: false
-seed: 42

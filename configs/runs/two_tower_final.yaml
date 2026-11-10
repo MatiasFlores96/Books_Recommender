@@ -1,7 +1,0 @@
-experiment_group: final
-run_id: two_tower_final
-model: two_tower
-# Sin overrides: la configuracion sale de src/config_final.py (CONFIG_FINAL),
-# como en router_final.yaml.
-save_model: false
-seed: 42

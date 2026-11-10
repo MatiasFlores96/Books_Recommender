@@ -15,11 +15,13 @@ percentiles de los dos en el resto, supera a ambos.
 - **Los números de la tesis** salen de los CSV de `resultados/` (versión 10,
   del 2026-11-09). El mapa de abajo dice qué experimento y qué archivo
   producen cada tabla y cada figura.
-- **Las tablas ya armadas** de las secciones 4.4 a 4.11 y de los anexos están
-  en `informes/tablas_capitulo_4.md` e `informes/tablas_anexos.md`.
-- **[resultados.md](resultados.md)** es la bitácora del trabajo, en orden
-  cronológico. Cada entrada tiene los números de su momento; los finales son
-  los de la última re-corrida (v10).
+- **Las figuras y buena parte de las tablas** se regeneran en segundos desde
+  esos CSV, sin los datos: `16` dibuja los gráficos, `25` la Figura 3.2, y
+  `32` y `34` arman las Tablas 4.5 a 4.16 y las de los anexos. Todo eso se
+  escribe en `informes/`, que no se versiona.
+- **Los comentarios del código** citan a veces `resultados.md` o versiones
+  anteriores de `resultados/historico/`: son la bitácora de trabajo y los
+  resultados intermedios, que no se publican.
 - **Para correr algo:** «Instalación» y «Reproducir los resultados», más
   abajo.
 
@@ -33,20 +35,15 @@ percentiles de los dos en el resto, supera a ambos.
 | `src/evaluation/` | Evaluador y métricas — **una sola implementación para todos** |
 | `src/config_final.py` | Fuente única de verdad de la configuración final |
 | `experimentos/` | Scripts que regeneran cada tabla de la tesis |
-| `resultados/` | El CSV que escribe cada experimento; en `historico/`, los que reemplazó cada versión (lo explica su `LEEME.md`) |
-| `informes/` | Las tablas de la tesis que arman los experimentos 32 y 34 (`tablas_capitulo_4.md`, `tablas_anexos.md`); `figuras/` (SVG de `16_graficos.py` y PNG de `tesis/rasterizar.py`); `referencias_tesis.md` (registro de referencias y de la numeración de tablas y figuras) y `ficha_modelos.md` (ficha de los 17 modelos) |
-| `tesis/` | `borrador.md` (borrador en markdown, con los números previos a la re-corrida v10; la versión vigente es el documento de Word) y los scripts que lo pasan a Word y a Google Docs |
+| `resultados/` | El CSV que escribe cada experimento; en `historico/v7/`, la tabla v7, que usan una prueba y el experimento 21 |
 | `tests/` | Regresión de los invariantes que costaron bugs reales |
-| `configs/` | Configuraciones para correr un modelo suelto con `src/experiment.py` |
-| `notebooks/` | EDA y análisis exploratorios iniciales |
-| `resultados.md` | Bitácora cronológica completa de hallazgos |
 
 ### De la tesis al código
 
 Cada número sale de un CSV de `resultados/`, que escribe un script de
 `experimentos/` (se los nombra por su número: `01` es `01_tabla_maestra.py`).
 Las tablas 4.5 a 4.16 y las de los anexos además se arman en markdown con `32`
-y `34`; las figuras las dibuja `16` y `tesis/rasterizar.py` las pasa a PNG.
+y `34`, y las figuras las dibuja `16`.
 
 | En la tesis | Experimentos | Archivos en `resultados/` |
 |---|---|---|
@@ -75,8 +72,6 @@ y `34`; las figuras las dibuja `16` y `tesis/rasterizar.py` las pasa a PNG.
 | Tabla B.6 (calibración) | `04` | `calibracion_ranking.csv` |
 
 Las Tablas 3.4, 3.9 y 3.10 (modelos, métricas y bibliotecas) son descriptivas.
-`informes/referencias_tesis.md` registra la numeración de todas las tablas y
-figuras.
 
 ### Nombres en el código y en la tesis
 
@@ -89,9 +84,6 @@ El código y los CSV conservan nombres de antes de la redacción:
 | *Content-based* (resumen, autor, editorial y género) | `content_based` | "Content-based"; en `tabla_maestra.csv`, "Content-based (resumen)", nombre que quedó de la versión de solo resumen |
 | Two-Tower y Neural CF, de *ranking* y de regresión | `two_tower`, `two_tower_regression`, `neural_cf_ranking`, `neural_cf_regression` | "(ranking)" y "(regresion)", o "(rank)" y "(reg)" |
 | Libros sin historial y con historial | `cold`, `warm` | sufijos `_cold` y `_warm` (*hit* frío y cálido) |
-
-La ficha de los 17 modelos (familia, qué optimiza, qué información usa) está en
-`informes/ficha_modelos.md`.
 
 ## Instalación
 
@@ -180,7 +172,7 @@ Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 | `13_intervalos_y_segmentos.py` | intervalos por bootstrap + cold-start de lector |
 | `14_costo_computacional.py` | entrenamiento, inferencia y memoria |
 | `15_curva_de_cruce.py` | hit@10 según el historial del libro (la curva de cruce que motiva el híbrido) |
-| `16_graficos.py` | emite los SVG de los gráficos desde los csv (`tesis/rasterizar.py` los pasa a PNG) |
+| `16_graficos.py` | emite los SVG de los gráficos desde los csv |
 | `18_ventana_de_contexto.py` | resumen truncado a 128 tokens contra 512 (validación) |
 | `19_sentimiento_escalar.py` | el sentimiento de las críticas como escalar (validación) |
 | `20_revision_de_modelos.py` | re-validación de lo que encontró la revisión de los modelos (validación) |
@@ -206,17 +198,34 @@ Cada script regenera una tabla del capítulo de resultados y escribe su csv en
 | `43_catalogo_completo_candidatos.py` | control en catálogo completo de las mejoras adoptadas (validación) |
 
 No hay experimentos 17 ni 37. El 23 y el 24 se retiraron: armaban dos informes
-que pasaron a ser los Anexos A y B, del 34. Los que cambian la configuración
-final (40 a 43) o dependen de ella dejan su decisión en `resultados.md`.
+que pasaron a ser los Anexos A y B, del 34. Lo que adoptaron los experimentos
+40 a 43 quedó en `src/config_final.py`, comentado junto a cada valor.
 
 **Orden.** Casi todos los experimentos son independientes. Las excepciones:
 `22` va después de un `01` o un `09` corrido con `--modelos`; `28` lee las
 tablas del `01` (test y validación) y `14`, la de test; `35` se controla contra
 el `10`, y `36` contra el `10` y el `31`; `31 --actualizar` reusa la corrida
-completa anterior del `31`, y `29 --resumen` va después del `29`. Al final van
-`16`, `32` y `34`, que leen los CSV, y `tesis/rasterizar.py`. La re-corrida v10
-tardó unas 9 h 40 en CPU; el orden y el tiempo de cada paso están en
-`resultados.md`, en la entrada del 2026-11-09.
+completa anterior del `31`, y `29 --resumen` va después del `29`. El `29`
+retoma una corrida anterior si encuentra `ablacion_two_tower.csv`: para
+empezar de cero se borra junto con `ablacion_two_tower_por_lector.npz`. Al
+final van `16`, `32` y `34`, que leen los CSV.
+
+La re-corrida v10 tardó unas 9 h 40 en CPU. Corrió solo los modelos que
+cambiaron (`--modelos two_tower_regression two_tower router` en `01`, `09` y
+`14`) y con el caché del Two-Tower (`TT_CACHE_DIR`, más abajo), salvo en `04`
+y `14`:
+
+| Paso | Experimentos | Tiempo |
+|---|---|---|
+| 1 | `01` en test y `01 --split validation --seeds 3` | 51 y 50 min |
+| 2 | `09` y `22` | 62 min y segundos |
+| 3 | `10` y `02` | 39 y 50 min |
+| 4 | `15`, `13`, `31 --actualizar`, `28` y `11` | 11, 6, 3, 30 y 8 min |
+| 5 | `29`, desde cero, y `29 --resumen` | 2 h 33 |
+| 6 | `33`, `12` y `35` | 14, 28 y 12 min |
+| 7 | `04` y `14` | 15 y 11 min |
+| 8 | `16`, `32` y `34` | segundos |
+| 9 | `36` | 34 min |
 
 ```bash
 python -u experimentos/01_tabla_maestra.py
@@ -231,19 +240,11 @@ se adoptó se declara en `VARIANTES` (`src/config_final.py`) y se corre con
 Two-Tower interno del router, y los scripts escriben en `resultados/<nombre>/`,
 sin pisar lo publicado. `--modelos` en `01_tabla_maestra.py` corre solo las
 filas que cambian. Hoy hay dos: `previa` (la tabla v7) y `v9_tt_sin_ponderar`
-(la configuración anterior a la re-corrida del 2026-11-09). Los resultados que
-reemplaza cada versión quedan en `resultados/historico/`.
+(la configuración anterior a la re-corrida del 2026-11-09). La tabla v7 está en
+`resultados/historico/v7/`.
 
 Con `TT_CACHE_DIR=<carpeta>`, cada entrenamiento del Two-Tower se guarda en
 disco y uno idéntico lo reusa (no usarlo al medir tiempos).
-
-Un modelo suelto se corre por configuración. Los `*_final.yaml` toman todo de
-`src/config_final.py`; los demás yaml de `configs/runs/` son de pruebas
-anteriores.
-
-```bash
-python src/experiment.py configs/runs/router_final.yaml
-```
 
 ### Qué NO es reproducible
 

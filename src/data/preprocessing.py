@@ -1,7 +1,7 @@
 """Limpieza y filtros sobre las tablas crudas (libros, lectores, interacciones).
 
-Ver notebooks/03_eda.ipynb y resultados.md (entrada 2026-08-31, "EDA formal")
-para el detalle de los hallazgos que motivan estas reglas.
+Ver resultados.md (entrada 2026-08-31, "EDA formal") para el detalle de los
+hallazgos que motivan estas reglas.
 """
 
 from pathlib import Path

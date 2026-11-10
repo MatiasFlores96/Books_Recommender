@@ -31,8 +31,8 @@ import pandas as pd
 
 RES = Path(__file__).resolve().parents[1] / "resultados"
 SALIDA = Path(__file__).resolve().parents[1] / "resultados" / "graficos.html"
-# Copias SUELTAS de cada grafico en informes/figuras/ (2026-09-21): las de la
-# tesis las pasa a PNG tesis/rasterizar.py.
+# Copias SUELTAS de cada grafico en informes/figuras/ (2026-09-21): de ahi salen
+# los PNG de las figuras de la tesis.
 # Un SVG suelto no hereda el CSS de la pagina: lleva los colores del tema claro
 # como literales, las reglas de sus clases de texto y un fondo blanco propio (sin
 # el fondo, en GitHub con tema oscuro el texto oscuro queda sobre fondo oscuro).
