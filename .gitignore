@@ -34,3 +34,12 @@ _mapa_lectores_NO_PUBLICAR.parquet
 # python tesis/armar_docx.py desde tesis/borrador.md).
 tesis/borrador_tesis.docx
 tesis/borrador_tesis.pdf
+tesis/borrador_google.html
+
+# Versiones del documento de Matt con cambios marcados (se entregan por chat, no se versionan)
+tesis/entregas/
+
+# Muestra de 5.000 criticas con su texto completo, que escribe
+# notebooks/validacion_criticas_h4.py. Son textos de terceros: no se versiona
+# (su resultado esta en resultados.md, 2026-08-31).
+notebooks/criticas_sentimiento_sample.csv

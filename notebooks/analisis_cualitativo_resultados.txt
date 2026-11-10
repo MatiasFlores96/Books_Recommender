@@ -1,5 +1,5 @@
 ================================================================================
-Muy activo: lohengrin
+Muy activo: L3531
 ================================================================================
 Interacciones en train: 2262
 Generos favoritos (train): {'Histórica y aventuras': 751, 'Novela negra, intriga y terror': 479, 'Fantástica, ciencia ficción': 224}
@@ -46,7 +46,7 @@ Top-5 recomendados por cada modelo (sobre 48868 candidatos, universo completo):
 
 
 ================================================================================
-Cold-start (nuevo en test): tommycaceres
+Cold-start (nuevo en test): L2165
 ================================================================================
 Interacciones en train: 0
 
@@ -90,7 +90,7 @@ Top-5 recomendados por cada modelo (sobre 48868 candidatos, universo completo):
 
 
 ================================================================================
-Gustos nicho (Poesia/teatro): jdebabel
+Gustos nicho (Poesia/teatro): L9788
 ================================================================================
 Interacciones en train: 15
 Generos favoritos (train): {'Poesía, teatro': 6, 'Fantástica, ciencia ficción': 5, 'Ensayo': 2}

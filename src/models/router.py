@@ -1,6 +1,13 @@
 """Router cold/warm: hibrido de CONMUTACION entre CF clasico y Two-Tower
 (2026-09-09).
 
+CONFIGURACION FINAL (2026-11-08, CONFIG_FINAL["router"] en config_final.py):
+modo "mixto" con umbral 0 y peso_cf 0.5. Los libros SIN interacciones en train
+los ordena el Two-Tower solo y, en el resto, se promedian los percentiles de CF
+(ALS) y del Two-Tower. Lo que sigue describe el modo "switch" (conmutacion
+pura con umbral 10), que fue el hibrido hasta la v9 y hoy es uno de los
+controles del experimento 10; sus numeros son de esa epoca.
+
 Motivacion: CF y Two-Tower no son mejor/peor uno que el otro, se reparten el
 catalogo segun cuanta evidencia colaborativa tiene el item. Medido sobre test,
 hit@10 por segmento -- REGENERAR con `experimentos/15_curva_de_cruce.py`, que
@@ -74,6 +81,7 @@ class RouterRecommender(BaseRecommender):
         cf: CFClassicRecommender | None = None,
         tt: TwoTowerRecommender | None = None,
         seed: int = 42,
+        entrenar_svd: bool = True,
         **tt_overrides,
     ):
         """`cf`/`tt` ya entrenados se reusan tal cual (util para no reentrenar
@@ -84,14 +92,27 @@ class RouterRecommender(BaseRecommender):
         dicho). "fusion" = promedio ponderado de los percentiles de los dos
         modelos, SIN mirar el segmento -- es el CONTROL: si "fusion" empata
         con "switch", la ganancia no viene de conmutar sino de ensamblar dos
-        rankings complementarios, y hay que decirlo asi."""
-        assert modo in ("switch", "fusion"), modo
+        rankings complementarios, y hay que decirlo asi.
+
+        "mixto" (2026-11-08, experimento 41): conmuta en los libros con hasta
+        `umbral` interacciones (Two-Tower solo, como "switch") y en el resto
+        promedia los percentiles de ambos con `peso_cf`. La fusion tiene el
+        mayor acierto en los libros con historial (Tabla 4.11) y la conmutacion
+        conserva los libros nuevos: este modo junta las dos cosas."""
+        assert modo in ("switch", "fusion", "mixto"), modo
         self.umbral = umbral
         self.modo = modo
         self.peso_cf = peso_cf
         self.seed = seed
         self.cf = cf
         self.tt = tt
+        # entrenar_svd (2026-11-06): la tesis describe al hibrido como ALS +
+        # Two-Tower, que solo ordena; su prediccion de puntuaciones (delegada
+        # en el SVD de cf_classic) nunca se reporto. Con False, el ALS interno
+        # se entrena sin SVD, como lo mide el experimento 14; el ranking no
+        # cambia y predict_rating devuelve la media global. El default
+        # conserva lo que produjo las tablas publicadas.
+        self.entrenar_svd = entrenar_svd
         # overrides para el Two-Tower interno (ej. use_editorial=True), encima
         # de la config final -- mismo mecanismo que crear_modelo.
         self.tt_overrides = tt_overrides
@@ -110,7 +131,7 @@ class RouterRecommender(BaseRecommender):
         from src.config_final import crear_modelo
 
         if self.cf is None:
-            self.cf = crear_modelo("cf_classic", seed=self.seed)
+            self.cf = crear_modelo("cf_classic", seed=self.seed, entrenar_svd=self.entrenar_svd)
             self.cf.fit(train)
         if self.tt is None:
             self.tt = crear_modelo("two_tower", seed=self.seed, **self.tt_overrides)
@@ -128,6 +149,11 @@ class RouterRecommender(BaseRecommender):
 
         if self.modo == "fusion":
             scores = self.peso_cf * cf_rank + (1 - self.peso_cf) * tt_rank
+        elif self.modo == "mixto":
+            usa_tt = np.array(
+                [self.pop.get(c, 0) <= self.umbral for c in candidatos], dtype=bool
+            )
+            scores = np.where(usa_tt, tt_rank, self.peso_cf * cf_rank + (1 - self.peso_cf) * tt_rank)
         else:
             usa_tt = np.array(
                 [self.pop.get(c, 0) <= self.umbral for c in candidatos], dtype=bool

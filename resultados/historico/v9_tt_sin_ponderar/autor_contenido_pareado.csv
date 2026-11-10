@@ -1,0 +1,49 @@
+protocolo,seed,a,b,dif_ndcg,p_ndcg
+muestreado,42,Regla,Two-Tower,-0.054670094891393184,4.6405084091532335e-14
+muestreado,42,Regla,ALS,-0.022628545495759878,2.7290956671072398e-06
+muestreado,42,Regla,Popularidad,0.10034758190032672,2.2796211729788893e-21
+muestreado,42,Content-based con atributos,Content-based,0.2799674750178745,1.4996637688892772e-99
+muestreado,42,Content-based con atributos,Two-Tower,-0.12722929213334,1.2964181928379133e-35
+muestreado,42,Híbrido conmutado,Regla,0.06186649928352739,6.840489791422845e-18
+muestreado,42,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.0017043700685073215,0.11284736263182718
+muestreado,42,Híbrido ALS + CB con atributos,Two-Tower,0.005492034323626882,0.2697237621718568
+catalogo completo,42,Regla,Two-Tower,0.0057351764529205915,0.33453737245635773
+catalogo completo,42,Regla,ALS,0.004869296789960696,0.36478278594476854
+catalogo completo,42,Regla,Popularidad,0.011150111942331602,0.019087493338179367
+catalogo completo,42,Content-based con atributos,Content-based,0.02988011094924828,1.786555327377791e-23
+catalogo completo,42,Content-based con atributos,Two-Tower,0.006282194412812376,0.21097573137597736
+catalogo completo,42,Híbrido conmutado,Regla,-0.001138460456971354,0.8329600903159418
+catalogo completo,42,Híbrido ALS + CB con atributos,Híbrido conmutado,0.0036146102314716932,0.07823003171939505
+catalogo completo,42,Híbrido ALS + CB con atributos,Two-Tower,0.00821132622742093,0.003354434669813141
+muestreado,1,Regla,Two-Tower,-0.04435008106007132,5.711506070408576e-10
+muestreado,1,Regla,ALS,-0.01291641934551313,0.00035127649217330095
+muestreado,1,Regla,Popularidad,0.10179255903922357,2.879171873512984e-23
+muestreado,1,Content-based con atributos,Content-based,0.28006690274523593,2.9175570361797256e-100
+muestreado,1,Content-based con atributos,Two-Tower,-0.1261081410480313,5.466709994762598e-38
+muestreado,1,Híbrido conmutado,Regla,0.05239816970579936,3.662921316416938e-13
+muestreado,1,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.00044575237004174095,0.45602985298300236
+muestreado,1,Híbrido ALS + CB con atributos,Two-Tower,0.0076023362756862944,0.3246775192678526
+muestreado,2,Regla,Two-Tower,-0.05403801162028821,8.549230978509519e-14
+muestreado,2,Regla,ALS,-0.010549283356004469,0.00030776063447363375
+muestreado,2,Regla,Popularidad,0.10505952210583747,3.2580267889021777e-24
+muestreado,2,Content-based con atributos,Content-based,0.2849329973859325,7.847766099152322e-99
+muestreado,2,Content-based con atributos,Two-Tower,-0.13038470140103087,4.4081057913216345e-36
+muestreado,2,Híbrido conmutado,Regla,0.05161711045809236,8.37122331148977e-15
+muestreado,2,Híbrido ALS + CB con atributos,Híbrido conmutado,0.0016152285884001305,0.6665490712836628
+muestreado,2,Híbrido ALS + CB con atributos,Two-Tower,-0.0008056725737957127,0.49514764780499687
+muestreado,3,Regla,Two-Tower,-0.05717709767232848,2.545901914709088e-13
+muestreado,3,Regla,ALS,-0.013326438459764667,0.00048737280514014604
+muestreado,3,Regla,Popularidad,0.10012814091707611,2.7593393899338034e-21
+muestreado,3,Content-based con atributos,Content-based,0.2863842465164004,2.9834997052141454e-102
+muestreado,3,Content-based con atributos,Two-Tower,-0.13074396411411027,4.1695248903789795e-35
+muestreado,3,Híbrido conmutado,Regla,0.05930153149327477,8.61646105569498e-15
+muestreado,3,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.006746359801902746,0.11284504530723931
+muestreado,3,Híbrido ALS + CB con atributos,Two-Tower,-0.004621925980956454,0.9194283417191405
+muestreado,4,Regla,Two-Tower,-0.06511120775183221,5.3715826744133005e-18
+muestreado,4,Regla,ALS,-0.01944948116978862,1.653616087508108e-05
+muestreado,4,Regla,Popularidad,0.10119498499765145,2.764657061322652e-23
+muestreado,4,Content-based con atributos,Content-based,0.28068801484341976,4.883934372823372e-103
+muestreado,4,Content-based con atributos,Two-Tower,-0.13934730056358136,2.106505119001379e-43
+muestreado,4,Híbrido conmutado,Regla,0.06391718120631473,4.6196277176756e-18
+muestreado,4,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.0029714592037970444,0.11232434061318086
+muestreado,4,Híbrido ALS + CB con atributos,Two-Tower,-0.004165485749314524,0.5418343640007457

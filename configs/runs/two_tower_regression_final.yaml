@@ -1,16 +1,7 @@
 experiment_group: final
 run_id: two_tower_regression_final
-model: two_tower
-# 2026-09-09: re-tuneado con resumen (sin fuga de criticas) + genero, en
-# train_tune/validation -- l2=0.001/epochs=10 gana (RMSE 1.8491), ver
-# resultados.md "Resultados post-fix" parte 3.
-content_source: resumen
-criticas_variant: final
-use_genero: true
-objetivo: regression
-emb_dim: 128
-cs_drop: 0.3
-epochs: 10
-l2: 0.001
+model: two_tower_regression
+# Sin overrides: la configuracion sale de src/config_final.py (CONFIG_FINAL),
+# como en router_final.yaml.
 save_model: false
 seed: 42

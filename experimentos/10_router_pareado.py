@@ -25,6 +25,12 @@ percentiles de ambos modelos SIN mirar el segmento. Si la fusion empatara con la
 conmutacion, la ganancia no vendria de conmutar sino de ensamblar, y habria que
 decirlo asi. Es el control que convierte al router en un hallazgo.
 
+Desde el 2026-11-08 el hibrido se construye con la config final
+(crear_hibrido) y hay DOS controles, que lo descomponen en sus dos partes:
+"fu" = fusion de percentiles en todos los libros, con el mismo peso de ALS que
+el hibrido (sin conmutar), y "sw" = conmutacion pura con el mismo umbral (sin
+fusionar en los libros con historial; el hibrido publicado hasta la v9).
+
 Eficiencia: CF y el Two-Tower se entrenan UNA vez por seed y se le pasan al
 router ya entrenados (para eso existen los parametros `cf`/`tt`), en vez de
 dejar que los reentrene por dentro.
@@ -42,10 +48,9 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-from src.config_final import cargar_datos, crear_modelo, dir_resultados
+from src.config_final import cargar_datos, crear_modelo, dir_resultados, crear_hibrido
 from src.evaluation.evaluator import evaluate
 from src.evaluation.metrics import ndcg_at_k, recall_at_k
-from src.models.router import RouterRecommender
 
 SEEDS = [42, 1, 2, 3, 4]
 K = 10
@@ -72,18 +77,20 @@ def protocolo_sampleado(train, test, universo):
         tt = crear_modelo("two_tower", seed=seed)
         tt.fit(train)
         # submodelos ya entrenados -> el router no los reentrena
-        ro = RouterRecommender(umbral=10, seed=seed, cf=cf, tt=tt)
+        ro = crear_hibrido(cf, tt, seed=seed)
         ro.fit(train)
-        fu = RouterRecommender(umbral=10, modo="fusion", peso_cf=0.5, seed=seed, cf=cf, tt=tt)
+        fu = crear_hibrido(cf, tt, seed=seed, modo="fusion")
         fu.fit(train)
+        sw = crear_hibrido(cf, tt, seed=seed, modo="switch")
+        sw.fit(train)
 
         r = {n: evaluate(m, test, universo, train=train, seed=seed, k=K)
-             for n, m in [("cf", cf), ("tt", tt), ("ro", ro), ("fu", fu)]}
+             for n, m in [("cf", cf), ("tt", tt), ("ro", ro), ("fu", fu), ("sw", sw)]}
         nd = {n: np.array(v["_ndcg_por_usuario"]) for n, v in r.items()}
         rc = {n: np.array(v["_recall_por_usuario"]) for n, v in r.items()}
 
         fila = {"seed": seed}
-        for n in ("cf", "tt", "ro", "fu"):
+        for n in ("cf", "tt", "ro", "fu", "sw"):
             fila["ndcg_" + n] = nd[n].mean()
             fila["recall_" + n] = rc[n].mean()
             fila["hit_cold_" + n] = r[n].get("hitrate@10_cold", np.nan)
@@ -93,10 +100,12 @@ def protocolo_sampleado(train, test, universo):
         fila["p_recall_ro_vs_cf"] = _p(rc["ro"], rc["cf"])
         fila["p_recall_ro_vs_tt"] = _p(rc["ro"], rc["tt"])
         fila["p_ndcg_fu_vs_cf"] = _p(nd["fu"], nd["cf"])
+        fila["p_ndcg_ro_vs_fu"] = _p(nd["ro"], nd["fu"])
+        fila["p_ndcg_ro_vs_sw"] = _p(nd["ro"], nd["sw"])
         filas.append(fila)
 
-        print("  seed {:<3d} CF={:.4f} TT={:.4f} ROUTER={:.4f} (fusion={:.4f})".format(
-            seed, fila["ndcg_cf"], fila["ndcg_tt"], fila["ndcg_ro"], fila["ndcg_fu"]), flush=True)
+        print("  seed {:<3d} CF={:.4f} TT={:.4f} ROUTER={:.4f} (fusion={:.4f}, conmutacion pura={:.4f})".format(
+            seed, fila["ndcg_cf"], fila["ndcg_tt"], fila["ndcg_ro"], fila["ndcg_fu"], fila["ndcg_sw"]), flush=True)
         print("          p(ro>cf)={:.3g}  p(ro>tt)={:.3g}  |  control fusion vs cf: "
               "{:+.4f} (p={:.3g})  ({:.0f}s)".format(
                   fila["p_ndcg_ro_vs_cf"], fila["p_ndcg_ro_vs_tt"],
@@ -106,7 +115,8 @@ def protocolo_sampleado(train, test, universo):
 
     d = pd.DataFrame(filas)
     print("\n  --- resumen ({} seeds) ---".format(len(d)))
-    for n, etq in [("cf", "CF clasico"), ("tt", "Two-Tower"), ("ro", "ROUTER"), ("fu", "fusion (control)")]:
+    for n, etq in [("cf", "CF clasico"), ("tt", "Two-Tower"), ("ro", "ROUTER"), ("fu", "fusion (control)"),
+                   ("sw", "conmutacion pura")]:
         print("    {:18s} ndcg={:.4f} +/- {:.4f}   recall={:.4f}".format(
             etq, d["ndcg_" + n].mean(), d["ndcg_" + n].std(), d["recall_" + n].mean()))
     print("\n    ROUTER vs CF        ndcg {:+.4f}, significativo en {}/{} seeds".format(
@@ -149,11 +159,13 @@ def protocolo_full(train, test, universo, seed=42):
     cf.fit(train)
     tt = crear_modelo("two_tower", seed=seed)
     tt.fit(train)
-    ro = RouterRecommender(umbral=10, seed=seed, cf=cf, tt=tt)
+    ro = crear_hibrido(cf, tt, seed=seed)
     ro.fit(train)
+    sw = crear_hibrido(cf, tt, seed=seed, modo="switch")
+    sw.fit(train)
 
     nd, rc = {}, {}
-    for nombre, modelo in [("cf", cf), ("tt", tt), ("ro", ro)]:
+    for nombre, modelo in [("cf", cf), ("tt", tt), ("ro", ro), ("sw", sw)]:
         t0 = time.time()
         print("    [{}]".format(nombre), flush=True)
         rec = top_k_full(modelo, usuarios, catalogo, historial, K)
@@ -163,9 +175,10 @@ def protocolo_full(train, test, universo, seed=42):
             nd[nombre].mean(), rc[nombre].mean(), time.time() - t0), flush=True)
 
     fila = {"seed": seed}
-    for n in ("cf", "tt", "ro"):
+    for n in ("cf", "tt", "ro", "sw"):
         fila["ndcg_" + n] = nd[n].mean()
         fila["recall_" + n] = rc[n].mean()
+    fila["p_ndcg_ro_vs_sw"] = _p(nd["ro"], nd["sw"])
     fila["p_ndcg_ro_vs_cf"] = _p(nd["ro"], nd["cf"])
     fila["p_ndcg_ro_vs_tt"] = _p(nd["ro"], nd["tt"])
     fila["p_ndcg_cf_vs_tt"] = _p(nd["cf"], nd["tt"])

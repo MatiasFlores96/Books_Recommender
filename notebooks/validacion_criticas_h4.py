@@ -1,7 +1,7 @@
-"""Paso 2 del plan (tesis_recsys_planificacion.md, seccion 9): validar si el
+"""Paso 2 del plan de trabajo de julio, que no esta en el repo: validar si el
 sentimiento del texto de las criticas correlaciona con el rating numerico del
 mismo lector, antes de comprometerse a usar el texto como fuente de contenido
-para H4 (ver seccion 4 y 6.3 del plan).
+para la hipotesis H4 del plan.
 
 Corre sobre una muestra de `criticas` (no las 103.792 completas, por costo de
 inferencia en CPU) usando pysentimiento (robertuito, es).
@@ -43,6 +43,7 @@ def main():
         p.probas["POS"] - p.probas["NEG"] for p in preds
     ]
 
+    # No se versiona (.gitignore): guarda el texto completo de las criticas.
     out_path = Path(__file__).resolve().parent / "criticas_sentimiento_sample.csv"
     df.to_csv(out_path, index=False)
     print(f"Guardado: {out_path}")

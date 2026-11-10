@@ -30,6 +30,10 @@ CRITICAS_TUNE_EMBEDDINGS_INDEX_PATH = PROCESSED_DIR / "embeddings_criticas_tune_
 CRITICAS_POR_CRITICA_EMB_PATH = PROCESSED_DIR / "embeddings_criticas_por_critica.npy"
 CRITICAS_POR_CRITICA_IDX_PATH = PROCESSED_DIR / "embeddings_criticas_por_critica_index.parquet"
 MODEL_NAME = "paraphrase-multilingual-mpnet-base-v2"
+UNIVERSO_PATH = PROCESSED_DIR / "universo.parquet"
+# Atributos categoricos del libro que puede sumar el content-based (ver
+# `pesos_atributos`). El orden fija el orden de las sumas de punto flotante.
+ATRIBUTOS_LIBRO = ("autor", "editorial", "genero")
 
 
 def build_embeddings_cache(batch_size: int = 32, max_seq_length: int | None = None) -> None:
@@ -280,8 +284,29 @@ class ContentBasedRecommender(BaseRecommender):
     para no dejar la conclusion de H4 apoyada en un solo modelo."""
 
     def __init__(self, content_source: str = "resumen", criticas_variant: str = "final",
-                 ranking: str = "rating"):
+                 ranking: str = "rating", pesos_atributos: dict | None = None):
         self.content_source = content_source
+        # pesos_atributos (2026-11-06, experimentos/36): agrega al vector de
+        # cada libro la codificacion one-hot de su autor, su editorial y su
+        # genero, cada bloque multiplicado por la raiz de su peso. Con el perfil
+        # del lector (suma de los vectores de sus libros ponderada por la nota),
+        # el puntaje de un candidato suma, por cada atributo, peso x (suma de las
+        # notas que el lector les dio a sus libros con el mismo valor). Asi el
+        # content-based usa la misma informacion de contenido que la torre del
+        # libro del Two-Tower (resumen, genero, autor y editorial) y solo le
+        # falta la senal colaborativa. Solo con ranking="perfil". None (default):
+        # sin atributos, exactamente el modelo publicado.
+        pesos_atributos = dict(pesos_atributos or {})
+        desconocidos = set(pesos_atributos) - set(ATRIBUTOS_LIBRO)
+        assert not desconocidos, f"atributos desconocidos: {desconocidos}"
+        self.pesos_atributos = {
+            a: float(pesos_atributos[a]) for a in ATRIBUTOS_LIBRO if pesos_atributos.get(a)
+        }
+        assert not self.pesos_atributos or ranking == "perfil", (
+            "pesos_atributos solo tiene sentido con ranking='perfil'"
+        )
+        self._codigo_libro: dict[str, dict[str, int]] = {}
+        self._suma_lector: dict[str, dict[str, dict[int, float]]] = {}
         # ranking (2026-09-21): como se ORDENA para top-N (predict_rating no cambia).
         #   "rating" -> promedio de los ratings del lector ponderado por
         #               similitud y NORMALIZADO: una prediccion de rating. Es lo
@@ -321,6 +346,58 @@ class ContentBasedRecommender(BaseRecommender):
                 self.lector_libros[id_lector] = np.array(idxs)
                 self.lector_ratings[id_lector] = np.array(ratings, dtype=np.float32)
 
+        if self.pesos_atributos:
+            self._preparar_atributos(train, self.pesos_atributos)
+
+    def _preparar_atributos(self, train: pd.DataFrame, atributos) -> None:
+        """Por atributo: codigo entero de cada libro (sin valor -> sin codigo) y,
+        por lector, la suma de las notas de sus libros con cada valor. Cuentan
+        los mismos libros que entran en el perfil de resumen (los que tienen
+        embedding)."""
+        meta = pd.read_parquet(UNIVERSO_PATH).set_index("id_libro")
+        usados = train[train["id_libro"].isin(self.libro_idx)]
+        for a in atributos:
+            valores = meta[a].dropna()
+            codigos = {v: i for i, v in enumerate(sorted(valores.unique()))}
+            self._codigo_libro[a] = {b: codigos[v] for b, v in valores.items()}
+            cod = usados["id_libro"].map(self._codigo_libro[a])
+            sumas = usados.assign(cod=cod).dropna(subset=["cod"]).groupby(
+                ["id_lector", "cod"])["rating"].sum()
+            por_lector: dict[str, dict[int, float]] = {}
+            for (lector, c), s in sumas.items():
+                por_lector.setdefault(lector, {})[int(c)] = float(s)
+            self._suma_lector[a] = por_lector
+
+    def _suma_atributo(self, atributo: str, id_lector: str, candidatos: list[str]) -> np.ndarray:
+        """Suma de las notas que el lector dio a sus libros con el mismo valor
+        del atributo que cada candidato (0 si no leyo ninguno o si el candidato
+        no tiene valor)."""
+        sumas = self._suma_lector[atributo].get(id_lector, {})
+        cod = self._codigo_libro[atributo]
+        return np.array([sumas.get(cod.get(c, -1), 0.0) for c in candidatos], dtype=np.float64)
+
+    def _bloques(self, id_lector: str, candidatos: list[str]):
+        """Los bloques del puntaje de ranking "perfil" por separado: el del
+        resumen (alineado a `candidatos`, -inf sin embedding), la mascara de
+        candidatos con embedding y la suma por atributo de esos candidatos.
+        None si el lector no tiene historial. Mismas operaciones que `_scores`,
+        para que el barrido de pesos de experimentos/36 reproduzca el modelo
+        sin reentrenarlo."""
+        idxs_rated = self.lector_libros.get(id_lector)
+        if idxs_rated is None:
+            return None
+        idxs_cand = np.array([self.libro_idx.get(c, -1) for c in candidatos])
+        validos = idxs_cand >= 0
+        if not validos.any():
+            return None
+        resumen = np.full(len(candidatos), -np.inf, dtype=np.float32)
+        emb_rated = self.embeddings[idxs_rated]
+        ratings_rated = self.lector_ratings[id_lector]
+        resumen[validos] = self.embeddings[idxs_cand[validos]] @ (ratings_rated @ emb_rated)
+        cand_validos = [c for c, v in zip(candidatos, validos) if v]
+        sumas = {a: self._suma_atributo(a, id_lector, cand_validos) for a in self._suma_lector}
+        return resumen, validos, sumas
+
     def _scores(self, id_lector: str, candidatos: list[str], para_ranking: bool = False) -> np.ndarray:
         """`para_ranking=True`: los candidatos SIN embedding van a -inf (fondo
         del ranking) en vez de al promedio global.
@@ -353,6 +430,11 @@ class ContentBasedRecommender(BaseRecommender):
 
         if para_ranking and self.ranking == "perfil":
             scores[validos] = emb_cand @ (ratings_rated @ emb_rated)
+            if self.pesos_atributos:
+                cand_validos = [c for c, v in zip(candidatos, validos) if v]
+                for a, peso in self.pesos_atributos.items():
+                    suma = self._suma_atributo(a, id_lector, cand_validos)
+                    scores[validos] += (peso * suma).astype(np.float32)
             return scores
 
         sims = emb_cand @ emb_rated.T

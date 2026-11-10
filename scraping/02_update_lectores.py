@@ -13,7 +13,7 @@ con = sqlite3.connect("data.db")
 cur = con.cursor()
 
 while True:
-    res = con.execute(f"SELECT id_lector FROM lectores WHERE checked = 0")
+    res = con.execute("SELECT id_lector FROM lectores WHERE checked = 0")
 
     rows = [row[0] for row in res.fetchall()]
     if len(rows) == 0:

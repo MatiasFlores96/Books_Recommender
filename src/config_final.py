@@ -61,7 +61,13 @@ CONFIG_FINAL = {
     # ranking="perfil" ADOPTADO 2026-09-21 (tabla v8): rankea por similitud al
     # perfil del lector en vez de por rating predicho. Validacion +0,0493, 3/3
     # (experimento 20); test 0,1391 -> 0,2017. Ver resultados.md.
-    "content_based": {"content_source": "resumen", "ranking": "perfil"},
+    # pesos_atributos ADOPTADO 2026-11-06 (decision de Matt, experimento 36):
+    # autor, editorial y genero en el vector del libro, la misma informacion de
+    # contenido que la torre del libro del Two-Tower. Pesos elegidos en
+    # validacion con un barrido por coordenadas (0 a 10.000): +0,165 de NDCG@10,
+    # 3/3 semillas. La v8 (solo resumen) queda en resultados/historico/v8_cb_resumen/.
+    "content_based": {"content_source": "resumen", "ranking": "perfil",
+                      "pesos_atributos": {"autor": 100.0, "editorial": 1.0, "genero": 1.0}},
     "neural_cf_ranking": {"objetivo": "ranking", "l2": 0.0, "epochs": 5},
     "neural_cf_regression": {"objetivo": "regression", "l2": 0.01, "epochs": 20},
     "two_tower": {
@@ -89,6 +95,15 @@ CONFIG_FINAL = {
         # ~0.003 entre corridas. cs_drop=0.5 y n_negativos=16 tambien "mejoraban"
         # pero por +0.0017 y +0.0016, dentro del ruido: no se adoptan.
         "epochs": 10,
+        # peso_nota=2.0 ADOPTADO 2026-11-08 (experimentos 40 a 42): en la
+        # perdida, cada lectura pesa su nota al cuadrado (normalizado a media
+        # 1), en vez de pesar todas igual. Validacion: +0,0047 de NDCG@10,
+        # 3/3 semillas, significativo por lector en las tres; la lineal da
+        # +0,0032 y las potencias 3 y 4 no superan a la cuadratica por mas del
+        # margen (+0,0011 y +0,0019). Baja algo el acierto en libros sin
+        # historial (0,1565 -> 0,1538). Catalogo completo (validacion, semilla
+        # 42, experimento 43): 0,0253 -> 0,0270.
+        "peso_nota": 2.0,
     },
     "two_tower_regression": {
         "objetivo": "regression",
@@ -113,7 +128,17 @@ CONFIG_FINAL = {
         "epochs": 10,
         "l2": 0.0,
     },
-    "router": {"umbral": 10},
+    # Hibrido ADOPTADO 2026-11-08 (experimentos 41 a 43): los libros sin
+    # interacciones en el entrenamiento los ordena el Two-Tower solo y, en el
+    # resto, se promedian con igual peso los percentiles de ALS y del
+    # Two-Tower. Antes: {"umbral": 10} (Two-Tower hasta 10 interacciones y ALS
+    # solo en el resto). Validacion: +0,0064 de NDCG@10 contra la conmutacion
+    # con el mismo Two-Tower y +0,0072 contra el hibrido anterior, 3/3
+    # semillas; la grilla umbral x peso es plana (las 16 combinaciones a menos
+    # de 0,003 de la mejor) y esta es la mas simple (umbral minimo, pesos
+    # iguales) y la de mayor acierto en libros nuevos. En catalogo completo
+    # (experimento 43) tambien supera al anterior: 0,0303 -> 0,0323.
+    "router": {"modo": "mixto", "umbral": 0, "peso_cf": 0.5},
 }
 
 
@@ -146,9 +171,19 @@ def cargar_datos(split: str = "test", comun: bool = True):
 # tabla v8). "previa" reproduce la config de la tabla v7, archivada en
 # resultados/historico/v7/.
 VARIANTES = {
+    # la config de la tabla v7 (resultados/historico/v7/): sin L2 en el
+    # Two-Tower, content-based de solo resumen ordenado por la puntuacion
+    # predicha y conmutacion pura con umbral 10
     "previa": {
-        "two_tower": {"l2": 0.0},
-        "content_based": {"ranking": "rating"},
+        "two_tower": {"l2": 0.0, "peso_nota": None},
+        "content_based": {"ranking": "rating", "pesos_atributos": None},
+        "router": {"modo": "switch", "umbral": 10},
+    },
+    # la config anterior al 2026-11-08 (Two-Tower sin ponderar y conmutacion
+    # pura con umbral 10); sus resultados estan en resultados/historico/v9_tt_sin_ponderar/
+    "v9_tt_sin_ponderar": {
+        "two_tower": {"peso_nota": None},
+        "router": {"modo": "switch", "umbral": 10},
     },
 }
 
@@ -234,6 +269,19 @@ def crear_modelo(nombre: str, seed: int = 42, **overrides):
 
         return RouterRecommender(seed=seed, **cfg)
     raise ValueError(f"Modelo desconocido: {nombre}")
+
+
+def crear_hibrido(cf, tt, seed: int = 42, **overrides):
+    """El hibrido de la configuracion final sobre un ALS y un Two-Tower ya
+    entrenados (asi un experimento evalua los tres sin reentrenar). Los
+    experimentos lo construyen desde aca y no con RouterRecommender(umbral=10,
+    ...) a mano, para que un cambio de la config del hibrido llegue a todos.
+    `overrides` permite los controles (otro modo, otro umbral)."""
+    from src.models.router import RouterRecommender
+
+    v = variante_activa()
+    cfg = {**CONFIG_FINAL["router"], **(VARIANTES[v].get("router", {}) if v else {}), **overrides}
+    return RouterRecommender(seed=seed, cf=cf, tt=tt, **cfg)
 
 
 MODELOS_TABLA_MAESTRA = [

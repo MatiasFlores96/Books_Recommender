@@ -34,10 +34,9 @@ import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 
-from src.config_final import crear_modelo
+from src.config_final import crear_modelo, crear_hibrido
 from src.data.splitting import robustness_split
 from src.evaluation.evaluator import evaluate
-from src.models.router import RouterRecommender
 
 SEEDS = [42, 1, 2]
 PROCESSED = Path(__file__).resolve().parents[1] / "data" / "processed"
@@ -71,7 +70,7 @@ def main():
         cf.fit(train)
         tt = crear_modelo("two_tower", seed=seed)
         tt.fit(train)
-        ro = RouterRecommender(umbral=10, seed=seed, cf=cf, tt=tt)
+        ro = crear_hibrido(cf, tt, seed=seed)
         ro.fit(train)
 
         r = {n: evaluate(m, test, universo, train=train, seed=seed)

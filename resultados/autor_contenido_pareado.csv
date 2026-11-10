@@ -1,0 +1,67 @@
+protocolo,seed,a,b,dif_ndcg,p_ndcg
+muestreado,42,Regla,Two-Tower,-0.06461620194265649,4.500242102783436e-18
+muestreado,42,Regla,ALS,-0.022628545495759878,2.7290956671072398e-06
+muestreado,42,Regla,Popularidad,0.10034758190032672,2.2796211729788893e-21
+muestreado,42,Content-based con atributos,Content-based,0.2799674750178745,1.4996637688892772e-99
+muestreado,42,Content-based con atributos,Two-Tower,-0.1371753991846033,4.403739227365886e-40
+muestreado,42,Híbrido conmutado,Regla,0.08207728975928685,1.0271180090654795e-26
+muestreado,42,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.021915160544266787,2.1690704233747782e-07
+muestreado,42,Híbrido ALS + CB con atributos,Two-Tower,-0.004454072727636427,0.5354596375860954
+muestreado,42,Híbrido ALS + CB con atributos,ALS,0.03753358371926019,1.21302150912708e-18
+muestreado,42,Content-based con atributos,ALS,-0.0951877427377067,2.494567731872404e-19
+muestreado,42,Híbrido conmutado,ALS,0.059448744263526976,3.133057858756009e-23
+catalogo completo,42,Regla,Two-Tower,0.004343610511434413,0.6554156815419212
+catalogo completo,42,Regla,ALS,0.004869296789960696,0.36478278594476854
+catalogo completo,42,Regla,Popularidad,0.011150111942331602,0.019087493338179367
+catalogo completo,42,Content-based con atributos,Content-based,0.02988011094924828,1.786555327377791e-23
+catalogo completo,42,Content-based con atributos,Two-Tower,0.004890628471326198,0.4455961338000294
+catalogo completo,42,Híbrido conmutado,Regla,0.008470524608301184,0.005693458613175492
+catalogo completo,42,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.005994374833800845,0.03200046489649549
+catalogo completo,42,Híbrido ALS + CB con atributos,Two-Tower,0.006819760285934753,0.05524443334700041
+catalogo completo,42,Híbrido ALS + CB con atributos,ALS,0.0073454465644610355,1.057838378705005e-07
+catalogo completo,42,Content-based con atributos,ALS,0.005416314749852481,0.30498888175244465
+catalogo completo,42,Híbrido conmutado,ALS,0.01333982139826188,8.758726141954003e-06
+muestreado,1,Regla,Two-Tower,-0.05915963128523283,1.834652008358036e-15
+muestreado,1,Regla,ALS,-0.01291641934551313,0.00035127649217330095
+muestreado,1,Regla,Popularidad,0.10179255903922357,2.879171873512984e-23
+muestreado,1,Content-based con atributos,Content-based,0.28006690274523593,2.9175570361797256e-100
+muestreado,1,Content-based con atributos,Two-Tower,-0.1409176912731928,2.1118271779936607e-46
+muestreado,1,Híbrido conmutado,Regla,0.07261699053984905,6.389333647038197e-22
+muestreado,1,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.02066457320409143,2.059900441184358e-08
+muestreado,1,Híbrido ALS + CB con atributos,Two-Tower,-0.007207213949475211,0.18736522844504988
+muestreado,1,Híbrido ALS + CB con atributos,ALS,0.039035997990244486,5.190614830835534e-23
+muestreado,1,Content-based con atributos,ALS,-0.09467447933347312,8.154947476749854e-20
+muestreado,1,Híbrido conmutado,ALS,0.059700571194335916,4.4596123851063643e-26
+muestreado,2,Regla,Two-Tower,-0.06397118471845908,1.0478678099668126e-18
+muestreado,2,Regla,ALS,-0.010549283356004469,0.00030776063447363375
+muestreado,2,Regla,Popularidad,0.10505952210583747,3.2580267889021777e-24
+muestreado,2,Content-based con atributos,Content-based,0.2849329973859325,7.847766099152322e-99
+muestreado,2,Content-based con atributos,Two-Tower,-0.14031787449920174,1.1268664914681676e-42
+muestreado,2,Híbrido conmutado,Regla,0.07722878655697818,4.1026774559546434e-26
+muestreado,2,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.023996447510485686,2.260069293278226e-08
+muestreado,2,Híbrido ALS + CB con atributos,Two-Tower,-0.01073884567196659,0.09365963129314435
+muestreado,2,Híbrido ALS + CB con atributos,ALS,0.042683055690488025,4.578679478579363e-24
+muestreado,2,Content-based con atributos,ALS,-0.08689597313674713,6.550806967055196e-17
+muestreado,2,Híbrido conmutado,ALS,0.06667950320097371,2.239511269991413e-28
+muestreado,3,Regla,Two-Tower,-0.06748858310178552,2.246757640400321e-18
+muestreado,3,Regla,ALS,-0.013326438459764667,0.00048737280514014604
+muestreado,3,Regla,Popularidad,0.10012814091707611,2.7593393899338034e-21
+muestreado,3,Content-based con atributos,Content-based,0.2863842465164004,2.9834997052141454e-102
+muestreado,3,Content-based con atributos,Two-Tower,-0.1410554495435673,5.557696216594215e-41
+muestreado,3,Híbrido conmutado,Regla,0.07944962466582584,1.5776093300033935e-24
+muestreado,3,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.02689445297445381,3.2190045249535156e-11
+muestreado,3,Híbrido ALS + CB con atributos,Two-Tower,-0.014933411410413489,0.03728947918628053
+muestreado,3,Híbrido ALS + CB con atributos,ALS,0.03922873323160736,1.2165613750067949e-20
+muestreado,3,Content-based con atributos,ALS,-0.08689330490154645,1.2777680224203904e-16
+muestreado,3,Híbrido conmutado,ALS,0.06612318620606117,2.6372386831818617e-29
+muestreado,4,Regla,Two-Tower,-0.0702266695985122,1.7117947885975843e-20
+muestreado,4,Regla,ALS,-0.01944948116978862,1.653616087508108e-05
+muestreado,4,Regla,Popularidad,0.10119498499765145,2.764657061322652e-23
+muestreado,4,Content-based con atributos,Content-based,0.28068801484341976,4.883934372823372e-103
+muestreado,4,Content-based con atributos,Two-Tower,-0.14446276241026135,2.1894565269572433e-46
+muestreado,4,Híbrido conmutado,Regla,0.08400375558144835,4.832043951141982e-27
+muestreado,4,Híbrido ALS + CB con atributos,Híbrido conmutado,-0.02305803357893066,1.2152066506703759e-10
+muestreado,4,Híbrido ALS + CB con atributos,Two-Tower,-0.009280947595994515,0.052095884407810766
+muestreado,4,Híbrido ALS + CB con atributos,ALS,0.04149624083272907,3.638531931154835e-22
+muestreado,4,Content-based con atributos,ALS,-0.09368557398153776,1.8287862643813407e-18
+muestreado,4,Híbrido conmutado,ALS,0.06455427441165973,6.961695111191308e-28

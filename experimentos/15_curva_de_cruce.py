@@ -25,12 +25,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import numpy as np
 import pandas as pd
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import cargar_datos, crear_modelo, crear_hibrido
 from src.evaluation.evaluator import evaluate
-from src.models.router import RouterRecommender
 
 SEEDS = [42, 1, 2]
 SEGMENTOS = [(0, 0, "0"), (1, 1, "1"), (2, 2, "2"), (3, 5, "3-5"),
@@ -50,7 +48,7 @@ def main():
         cf.fit(train)
         tt = crear_modelo("two_tower", seed=seed)
         tt.fit(train)
-        ro = RouterRecommender(umbral=10, seed=seed, cf=cf, tt=tt)
+        ro = crear_hibrido(cf, tt, seed=seed)
         ro.fit(train)
         print("seed {} -- modelos entrenados ({:.0f}s)".format(seed, time.time() - t0), flush=True)
 
@@ -84,7 +82,6 @@ def main():
 
     cruce = [c for c in tabla.columns if tabla.loc["CF", c] > tabla.loc["Two-Tower", c]]
     print("\n  El Two-Tower domina hasta el segmento anterior a '{}'.".format(cruce[0] if cruce else "—"))
-    frio = d[(d.segmento == "0") & (d.modelo.isin(["CF", "Two-Tower"]))]
     print("  Cobertura del segmento mas frio: {:.0f} filas de test ({:.1f}% del total)".format(
         n_por_seg["0"], 100 * n_por_seg["0"] / n_por_seg.sum()))
     print("\nGuardado en {}/curva_de_cruce.csv".format(SALIDA))

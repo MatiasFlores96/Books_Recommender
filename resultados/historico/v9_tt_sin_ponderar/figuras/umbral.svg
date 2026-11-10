@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" class="chart" aria-label="umbral: interacciones del libro en entrenamiento"><style>text{font-family:"IBM Plex Sans",Helvetica,Arial,sans-serif}.tick{font-family:"IBM Plex Mono",Menlo,Consolas,monospace;font-size:11px;fill:#6b7688}.axis-title{font-size:11.5px;fill:#6b7688}.serie{font-size:12.5px;font-weight:600}.punto{font-size:11.5px;fill:#6b7688}.punto-alta{font-size:12.5px;font-weight:600;fill:#171c28}</style><rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="66" y1="278.0" x2="604" y2="278.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="281.5" text-anchor="end" class="tick">0.390</text>
+<line x1="66" y1="216.0" x2="604" y2="216.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="219.5" text-anchor="end" class="tick">0.403</text>
+<line x1="66" y1="154.0" x2="604" y2="154.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="157.5" text-anchor="end" class="tick">0.415</text>
+<line x1="66" y1="92.0" x2="604" y2="92.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="95.5" text-anchor="end" class="tick">0.427</text>
+<line x1="66" y1="30.0" x2="604" y2="30.0" stroke="#e6eaf0" stroke-width="1" fill="none"/>
+<text x="56" y="33.5" text-anchor="end" class="tick">0.440</text>
+<text x="66.0" y="298" text-anchor="middle" class="tick">0</text>
+<text x="142.9" y="298" text-anchor="middle" class="tick">5</text>
+<text x="219.7" y="298" text-anchor="middle" class="tick">10</text>
+<text x="296.6" y="298" text-anchor="middle" class="tick">20</text>
+<text x="373.4" y="298" text-anchor="middle" class="tick">30</text>
+<text x="450.3" y="298" text-anchor="middle" class="tick">50</text>
+<text x="527.1" y="298" text-anchor="middle" class="tick">100</text>
+<text x="604.0" y="298" text-anchor="middle" class="tick">300</text>
+<text x="335" y="320" text-anchor="middle" class="axis-title">umbral: interacciones del libro en entrenamiento</text>
+<polyline points="66.0,105.6 142.9,96.9 219.7,88.5 296.6,81.1 373.4,76.0 450.3,83.2 527.1,103.2 604.0,103.9" fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="105.6" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="66.0" cy="105.6" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="0" data-v="0.4248"/>
+<circle cx="142.9" cy="96.9" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="142.9" cy="96.9" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="5" data-v="0.4265"/>
+<circle cx="219.7" cy="88.5" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="219.7" cy="88.5" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="10" data-v="0.4282"/>
+<circle cx="296.6" cy="81.1" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="296.6" cy="81.1" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="20" data-v="0.4297"/>
+<circle cx="373.4" cy="76.0" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="373.4" cy="76.0" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="30" data-v="0.4307"/>
+<circle cx="450.3" cy="83.2" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="450.3" cy="83.2" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="50" data-v="0.4293"/>
+<circle cx="527.1" cy="103.2" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="527.1" cy="103.2" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="100" data-v="0.4253"/>
+<circle cx="604.0" cy="103.9" r="4.5" fill="#1baf7a" stroke="#ffffff" stroke-width="2"/>
+<circle cx="604.0" cy="103.9" r="13" fill="transparent" class="hit" data-s="Híbrido conmutado" data-x="300" data-v="0.4251"/>
+<polyline points="66.0,208.3 142.9,208.3 219.7,208.3 296.6,208.3 373.4,208.3 450.3,208.3 527.1,208.3 604.0,208.3" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="66.0" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="0" data-v="0.4041"/>
+<circle cx="142.9" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="142.9" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="5" data-v="0.4041"/>
+<circle cx="219.7" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="219.7" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="10" data-v="0.4041"/>
+<circle cx="296.6" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="296.6" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="20" data-v="0.4041"/>
+<circle cx="373.4" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="373.4" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="30" data-v="0.4041"/>
+<circle cx="450.3" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="450.3" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="50" data-v="0.4041"/>
+<circle cx="527.1" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="527.1" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="100" data-v="0.4041"/>
+<circle cx="604.0" cy="208.3" r="4.5" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="604.0" cy="208.3" r="13" fill="transparent" class="hit" data-s="ALS" data-x="300" data-v="0.4041"/>
+<polyline points="66.0,110.0 142.9,110.0 219.7,110.0 296.6,110.0 373.4,110.0 450.3,110.0 527.1,110.0 604.0,110.0" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="66.0" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="0" data-v="0.4239"/>
+<circle cx="142.9" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="142.9" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="5" data-v="0.4239"/>
+<circle cx="219.7" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="219.7" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="10" data-v="0.4239"/>
+<circle cx="296.6" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="296.6" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="20" data-v="0.4239"/>
+<circle cx="373.4" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="373.4" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="30" data-v="0.4239"/>
+<circle cx="450.3" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="450.3" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="50" data-v="0.4239"/>
+<circle cx="527.1" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="527.1" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="100" data-v="0.4239"/>
+<circle cx="604.0" cy="110.0" r="4.5" fill="#eb6834" stroke="#ffffff" stroke-width="2"/>
+<circle cx="604.0" cy="110.0" r="13" fill="transparent" class="hit" data-s="Two-Tower" data-x="300" data-v="0.4239"/>
+<text x="615" y="107.9" class="serie" fill="#1baf7a">Híbrido conmutado</text>
+<text x="615" y="122.9" class="serie" fill="#eb6834">Two-Tower</text>
+<text x="615" y="212.3" class="serie" fill="#2a78d6">ALS</text>
+</svg>

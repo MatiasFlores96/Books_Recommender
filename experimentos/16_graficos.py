@@ -31,7 +31,8 @@ import pandas as pd
 
 RES = Path(__file__).resolve().parents[1] / "resultados"
 SALIDA = Path(__file__).resolve().parents[1] / "resultados" / "graficos.html"
-# Copias SUELTAS de cada grafico para informes/tablas_y_graficos.md (2026-09-21).
+# Copias SUELTAS de cada grafico en informes/figuras/ (2026-09-21): las de la
+# tesis las pasa a PNG tesis/rasterizar.py.
 # Un SVG suelto no hereda el CSS de la pagina: lleva los colores del tema claro
 # como literales, las reglas de sus clases de texto y un fondo blanco propio (sin
 # el fondo, en GitHub con tema oscuro el texto oscuro queda sobre fondo oscuro).
@@ -99,8 +100,13 @@ def _escala(vals, lo_px, hi_px, lo_v=None, hi_v=None):
 
 
 def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
-           fmt="{:.2f}", id_="g"):
-    """series: dict nombre -> lista de valores, alineada con etiquetas_x."""
+           fmt="{:.2f}", id_="g", ticks=None, titulo_vertical=None):
+    """series: dict nombre -> lista de valores, alineada con etiquetas_x.
+
+    titulo_y va abajo, en el eje horizontal; titulo_vertical, si se pasa, va
+    rotado en el eje vertical. ticks fija las marcas del eje vertical (el eje
+    va de la primera a la ultima); sin ticks, la grilla divide el rango en
+    cuartos."""
     # margenes: mr deja lugar al label directo, segun el nombre mas largo (con
     # "Hibrido conmutado" el margen fijo de 118 lo cortaba)
     largo = max(len(serie(n)["etq"]) for n in series)
@@ -109,14 +115,16 @@ def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
     n = len(etiquetas_x)
     px = [x0 + i * (x1 - x0) / max(n - 1, 1) for i in range(n)]
     todos = [v for vs in series.values() for v in vs]
+    if ticks:
+        y_min, y_max = ticks[0], ticks[-1]
+        assert y_min <= min(todos) and max(todos) <= y_max, "un punto queda fuera del eje"
     y_max = max(todos) * 1.12 if y_max is None else y_max
     sy, lo_v, hi_v = _escala(todos, y0, y1, y_min, y_max)
 
     o = [f'<svg viewBox="0 0 {w} {h}" role="img" class="chart" '
          f'aria-label="{titulo_y}">']
     # grilla horizontal: hairline solida, un tono sobre la superficie
-    for f in (0, .25, .5, .75, 1):
-        v = lo_v + f * (hi_v - lo_v)
+    for v in ticks or [lo_v + f * (hi_v - lo_v) for f in (0, .25, .5, .75, 1)]:
         y = sy(v)
         o.append(f'<line x1="{x0}" y1="{y:.1f}" x2="{x1}" y2="{y:.1f}" '
                  f'stroke="var(--grid)" stroke-width="1" fill="none"/>')
@@ -126,6 +134,10 @@ def lineas(series, etiquetas_x, titulo_y, w=760, h=330, y_max=None, y_min=0.0,
         o.append(f'<text x="{px[i]:.1f}" y="{y1+20}" text-anchor="middle" class="tick">{e}</text>')
     o.append(f'<text x="{(x0+x1)/2:.0f}" y="{h-10}" text-anchor="middle" class="axis-title">'
              f'{titulo_y}</text>')
+    if titulo_vertical:
+        o.append(f'<text x="16" y="{(y0+y1)/2:.0f}" class="axis-title" '
+                 f'transform="rotate(-90 16 {(y0+y1)/2:.0f})" text-anchor="middle">'
+                 f'{titulo_vertical}</text>')
 
     etiquetas = []
     for nombre, vs in series.items():
@@ -221,6 +233,115 @@ def dispersion(df, w=760, h=380):
     return "\n".join(o)
 
 
+def datos(dist, w=760, h=330):
+    """Figura 3.1 (2026-11-06). Izquierda: cola larga, la proporcion de libros y
+    la de puntuaciones segun cuantas puntuaciones tiene cada libro (los mismos
+    tramos que la curva de cruce). Derecha: proporcion de las puntuaciones segun
+    su valor, con el tramo de 6 a 10 marcado. Los paneles siguen el orden del
+    texto del 3.1. Son datos y no modelos, asi que van en tonos neutros: los
+    colores de serie quedan reservados a los modelos."""
+    y0, y1 = 30, h - 52
+    o = [f'<svg viewBox="0 0 {w} {h}" role="img" class="chart" '
+         'aria-label="Distribución de las puntuaciones y de las puntuaciones por libro">']
+
+    def eje(x0, x1, tope, ticks, titulo_x, titulo_y, xt):
+        sy = lambda v: y1 - v / tope * (y1 - y0)
+        for v in ticks:
+            o.append(f'<line x1="{x0}" y1="{sy(v):.1f}" x2="{x1}" y2="{sy(v):.1f}" '
+                     'stroke="var(--grid)" stroke-width="1" fill="none"/>')
+            o.append(f'<text x="{x0-8}" y="{sy(v)+3.5:.1f}" text-anchor="end" class="tick">{v:.0%}</text>')
+        o.append(f'<text x="{(x0+x1)/2:.0f}" y="{h-10}" text-anchor="middle" class="axis-title">{titulo_x}</text>')
+        o.append(f'<text x="{xt}" y="{(y0+y1)/2:.0f}" class="axis-title" '
+                 f'transform="rotate(-90 {xt} {(y0+y1)/2:.0f})" text-anchor="middle">{titulo_y}</text>')
+        return sy
+
+    # --- derecha: valor de la puntuacion ---
+    p = dist[dist.distribucion == "puntuacion"].assign(v=lambda d: d.grupo.astype(int)).sort_values("v")
+    x0, x1 = 452, w - 16
+    tope = 0.35
+    assert p.puntuaciones.max() <= tope, "una barra queda fuera del eje"
+    sy = eje(x0, x1, tope, [0, .1, .2, .3], "puntuación", "% de las puntuaciones", x0 - 46)
+    paso = (x1 - x0) / len(p)
+    cx = {}
+    for i, r in enumerate(p.itertuples()):
+        c = x0 + paso * (i + 0.5)
+        cx[r.v] = c
+        o.append(f'<rect x="{c-9:.1f}" y="{sy(r.puntuaciones):.1f}" width="18" '
+                 f'height="{y1-sy(r.puntuaciones):.1f}" fill="var(--muted)"/>')
+        o.append(f'<text x="{c:.1f}" y="{y1+18}" text-anchor="middle" class="tick">{r.v}</text>')
+    alto = p[p.v >= 6].puntuaciones
+    yb = sy(alto.max()) - 12
+    a, b = cx[6] - 9, cx[10] + 9
+    o.append(f'<polyline points="{a:.1f},{yb+5:.1f} {a:.1f},{yb:.1f} {b:.1f},{yb:.1f} {b:.1f},{yb+5:.1f}" '
+             'fill="none" stroke="var(--ink)" stroke-width="1"/>')
+    texto = f"{alto.sum():.1%} entre 6 y 10".replace(".", ",")
+    o.append(f'<text x="{(a+b)/2:.1f}" y="{yb-6:.1f}" text-anchor="middle" class="punto-alta">{texto}</text>')
+
+    # --- izquierda: cola larga ---
+    q = dist[dist.distribucion == "puntuaciones_por_libro"]
+    etq = {"1": "1", "2": "2", "3 a 5": "3-5", "6 a 20": "6-20", "21 a 100": "21-100", "Más de 100": "101+"}
+    x0, x1 = 62, 362
+    tope = 0.5
+    assert max(q.libros.max(), q.puntuaciones.max()) <= tope, "una barra queda fuera del eje"
+    sy = eje(x0, x1, tope, [0, .1, .2, .3, .4, .5], "puntuaciones de cada libro", "% del total", 16)
+    paso = (x1 - x0) / len(q)
+    for i, r in enumerate(q.itertuples()):
+        c = x0 + paso * (i + 0.5)
+        for dx, v, color in ((-9, r.libros, "var(--gris)"), (9, r.puntuaciones, "var(--ink)")):
+            o.append(f'<rect x="{c+dx-8:.1f}" y="{sy(v):.1f}" width="16" height="{y1-sy(v):.1f}" fill="{color}"/>')
+        o.append(f'<text x="{c:.1f}" y="{y1+18}" text-anchor="middle" class="tick">{etq[r.grupo]}</text>')
+        # etiqueta directa sobre la barra mas alta de cada serie
+        if r.libros == q.libros.max():
+            o.append(f'<text x="{c-17:.1f}" y="{sy(r.libros)-7:.1f}" class="punto">libros</text>')
+        if r.puntuaciones == q.puntuaciones.max():
+            o.append(f'<text x="{c+17:.1f}" y="{sy(r.puntuaciones)-7:.1f}" text-anchor="end" '
+                     'class="punto-alta">puntuaciones</text>')
+    o.append("</svg>")
+    return "\n".join(o)
+
+
+def pendientes(d, w=760, h=470):
+    """Figura 4.3 (2026-11-06): puesto de cada modelo por NDCG@10 con negativos
+    muestreados (izquierda) y en catalogo completo (derecha). Los puestos ocupan
+    todas las filas de los dos lados, asi que los numeros funcionan como eje y
+    los nombres van por fuera. Se resaltan los modelos de la historia (ALS, el
+    Two-Tower y el hibrido con su color de siempre, y BPR-MF, que no tiene
+    color asignado, en el tono del texto); el resto queda en gris."""
+    xl, xr, mt, mb = 290, 480, 52, 18
+    n = len(d)
+    sy = lambda pos: mt + (pos - 1) * (h - mt - mb) / (n - 1)
+    o = [f'<svg viewBox="0 0 {w} {h}" role="img" class="chart" '
+         'aria-label="Puesto de cada modelo con negativos muestreados y en catálogo completo">']
+    o.append(f'<text x="{xl}" y="{mt-26}" text-anchor="end" class="axis-title">Negativos muestreados</text>')
+    o.append(f'<text x="{xr}" y="{mt-26}" text-anchor="start" class="axis-title">Catálogo completo</text>')
+    for pos in range(1, n + 1):
+        o.append(f'<text x="{xl-12}" y="{sy(pos)+3.5:.1f}" text-anchor="end" class="tick">{pos}</text>')
+        o.append(f'<text x="{xr+12}" y="{sy(pos)+3.5:.1f}" text-anchor="start" class="tick">{pos}</text>')
+
+    def estilo(modelo):
+        if modelo == "BPR-MF":
+            return "var(--ink)"
+        s = serie(modelo)
+        return f'var({s["var"]})' if s else None
+
+    filas = sorted(d.itertuples(), key=lambda r: estilo(r.modelo) is not None)
+    for r in filas:
+        c = estilo(r.modelo)
+        dest = c is not None
+        color = c or "var(--gris)"
+        ya, yb = sy(r.pos_s), sy(r.pos_f)
+        o.append(f'<line x1="{xl}" y1="{ya:.1f}" x2="{xr}" y2="{yb:.1f}" stroke="{color}" '
+                 f'stroke-width="{2.5 if dest else 1.2}" fill="none" stroke-linecap="round"/>')
+        for x, y in ((xl, ya), (xr, yb)):
+            o.append(f'<circle cx="{x}" cy="{y:.1f}" r="{4.5 if dest else 3}" fill="{color}" '
+                     'stroke="var(--surface)" stroke-width="1.5"/>')
+        clase, relleno = ("serie", f' fill="{color}"') if dest else ("punto", "")
+        o.append(f'<text x="{xl-34}" y="{ya+4:.1f}" text-anchor="end" class="{clase}"{relleno}>{r.modelo}</text>')
+        o.append(f'<text x="{xr+34}" y="{yb+4:.1f}" text-anchor="start" class="{clase}"{relleno}>{r.modelo}</text>')
+    o.append("</svg>")
+    return "\n".join(o)
+
+
 def main():
     salida = {}
 
@@ -230,7 +351,9 @@ def main():
         "modelo": a.modelo.str.replace(" (rank)", "", regex=False).str.replace(" (reg)", " reg.", regex=False),
         "cold": a["hitrate@10_cold"], "warm": a["hitrate@10_warm"]})
     d["modelo"] = d.modelo.replace({"CF clasico": "ALS", "ROUTER": "Híbrido conmutado"})
-    d["izq"] = d.modelo.isin(["ALS", "Item-kNN", "Neural CF", "Híbrido conmutado"])
+    # el Two-Tower queda apenas a la izquierda del hibrido (v10): su etiqueta va a
+    # la izquierda y la del hibrido a la derecha, para que las guias no se crucen
+    d["izq"] = d.modelo.isin(["ALS", "Item-kNN", "Neural CF", "Two-Tower"])
     salida["dispersion"] = dispersion(d)
     print("1. dispersión frío/cálido — %d modelos" % len(d))
 
@@ -240,9 +363,12 @@ def main():
         c = pd.read_csv(f)
         orden = ["0", "1", "2", "3-5", "6-20", "21-100", "101+"]
         t = c.groupby(["modelo", "segmento"])["hit@10"].mean().unstack()[orden]
+        # 2026-11-05: marcas redondas en el eje vertical (con cuartos del rango
+        # salian 0.19, 0.38...) y "hit@10" como titulo de ese eje
         salida["cruce"] = lineas(
             {m: list(t.loc[m]) for m in t.index if serie(m)},
-            orden, "interacciones del libro en entrenamiento", id_="cruce")
+            orden, "interacciones del libro en entrenamiento", id_="cruce",
+            ticks=[0, .2, .4, .6, .8], fmt="{:.1f}", titulo_vertical="hit@10")
         print("2. curva de cruce — %s" % orden)
     else:
         print("2. curva de cruce — PENDIENTE (falta curva_de_cruce.csv)")
@@ -258,6 +384,13 @@ def main():
     f = RES / "umbral_router.csv"
     if f.exists():
         u = pd.read_csv(f)
+        # 2026-11-08: el barrido es umbral x peso de ALS (experimento 11); la
+        # curva es la del peso de la config final (las referencias no tienen peso)
+        if "peso_als" in u.columns:
+            from src.config_final import CONFIG_FINAL
+            cfg = CONFIG_FINAL["router"]
+            peso = cfg.get("peso_cf", 0.5) if cfg.get("modo") == "mixto" else 1.0
+            u = u[u["peso_als"].isna() | (u["peso_als"] == peso)]
         m = u.groupby("umbral", sort=False)["ndcg@10"].mean()
         nums = [k for k in m.index if str(k).isdigit()]
         salida["umbral"] = lineas(
@@ -267,6 +400,33 @@ def main():
             [str(k) for k in nums], "umbral: interacciones del libro en entrenamiento",
             y_min=0.39, y_max=0.44, fmt="{:.3f}", id_="umbral")
         print("4. umbral del router — %s" % nums)
+
+    # --- 5. distribuciones del dataset (Figura 3.1, 2026-11-06) ---
+    f = RES / "distribuciones_dataset.csv"
+    if f.exists():
+        salida["datos"] = datos(pd.read_csv(f))
+        print("5. distribuciones del dataset")
+    else:
+        print("5. distribuciones del dataset — PENDIENTE (correr experimentos/27_estadisticas_dataset.py)")
+
+    # --- 6. puesto de cada modelo en los dos protocolos (Figura 4.3, 2026-11-06) ---
+    # mismas fuentes y mismo criterio de puesto que la Tabla 4.12
+    # (experimentos/32_tablas_capitulo_4.py); nombres como en la Figura 4.1
+    nombres = {"CF clasico": "ALS", "ROUTER": "Híbrido conmutado",
+               "Two-Tower (rank)": "Two-Tower", "Two-Tower (ranking)": "Two-Tower",
+               "Two-Tower (reg)": "Two-Tower reg.", "Two-Tower (regresion)": "Two-Tower reg.",
+               "Neural CF (rank)": "Neural CF", "Neural CF (ranking)": "Neural CF",
+               "Neural CF (reg)": "Neural CF reg.", "Neural CF (regresion)": "Neural CF reg.",
+               "Content-based (resumen)": "Content-based"}
+    full = pd.read_csv(RES / "metricas_completas_full.csv")
+    mae = pd.read_csv(RES / "tabla_maestra.csv")
+    s = mae.assign(modelo=mae.modelo.replace(nombres)).set_index("modelo")["ndcg@10"]
+    c = full.assign(modelo=full.modelo.replace(nombres)).set_index("modelo")["ndcg@10_full"]
+    assert set(s.index) == set(c.index), "los dos protocolos no tienen los mismos modelos"
+    puestos = pd.DataFrame({"pos_s": s.rank(ascending=False, method="min"),
+                            "pos_f": c.rank(ascending=False, method="min")}).astype(int)
+    salida["protocolos"] = pendientes(puestos.rename_axis("modelo").reset_index())
+    print("6. puestos en los dos protocolos — %d modelos" % len(puestos))
 
     SALIDA.write_text("\n\n<!-- ===== -->\n\n".join(
         f"<!-- {k} -->\n{v}" for k, v in salida.items()), encoding="utf-8")

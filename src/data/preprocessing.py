@@ -201,4 +201,12 @@ def main():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    # No tiene opciones: argparse esta para que --help (o una opcion
+    # desconocida) corte antes de sobreescribir data/processed/ con los
+    # nombres de usuario sin seudonimizar.
+    argparse.ArgumentParser(
+        description="Limpia data.db y data_test.db y escribe data/processed/ "
+        "(sobreescribe; despues van splitting y anonimizar).").parse_args()
     main()

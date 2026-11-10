@@ -12,7 +12,7 @@ con = sqlite3.connect("data.db")
 cur = con.cursor()
 
 while True:
-    res = con.execute(f"SELECT id_libro FROM libros WHERE checked = 0" + " AND id_libro IN (SELECT id_libro FROM interacciones) AND titulo IS NULL")
+    res = con.execute("SELECT id_libro FROM libros WHERE checked = 0" + " AND id_libro IN (SELECT id_libro FROM interacciones) AND titulo IS NULL")
 
     rows = [row[0] for row in res.fetchall()]
     if len(rows) == 0:

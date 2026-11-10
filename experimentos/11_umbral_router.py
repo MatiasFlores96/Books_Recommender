@@ -23,12 +23,22 @@ Eficiencia: CF y el Two-Tower se entrenan UNA vez por seed y se reusan para
 todos los umbrales (para eso existen los parametros `cf`/`tt` del router); lo
 unico que cambia entre umbrales es la regla de conmutacion.
 
+2026-11-08: el hibrido de la config final promedia, en los libros con mas de
+`umbral` interacciones, los percentiles de ALS y del Two-Tower con peso
+`peso_cf` para ALS (modo "mixto"; peso 1 = conmutacion pura, el hibrido
+anterior). El barrido pasa a ser umbral x peso de ALS, con el Two-Tower de la
+config final, y todos los hibridos se evaluan sobre los mismos candidatos
+(Multi, del experimento 40). Es la Tabla 3.5 de la tesis.
+
 Todo sobre train_tune_comun -> validation_comun. `test` NO se toca: esto es
 seleccion de hiperparametro.
 
 Uso:  python -u experimentos/11_umbral_router.py
+Salida: resultados/umbral_router.csv (seed, umbral, peso_als, metricas; las
+        filas "CF solo" y "Two-Tower solo" son las referencias)
 """
 
+import importlib.util
 import sys
 import time
 from pathlib import Path
@@ -38,79 +48,79 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import CONFIG_FINAL, cargar_datos, crear_hibrido, crear_modelo, dir_resultados
 from src.evaluation.evaluator import evaluate
-from src.models.router import RouterRecommender
+
+_spec = importlib.util.spec_from_file_location("e40", Path(__file__).resolve().parent / "40_mejoras_two_tower.py")
+e40 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(e40)
 
 SEEDS = [42, 1, 2]
 UMBRALES = [0, 5, 10, 20, 30, 50, 100, 300]
-SALIDA = Path(__file__).resolve().parents[1] / "resultados"
+PESOS_ALS = [0.3, 0.5, 0.7, 1.0]   # 1.0 = conmutacion pura (solo ALS en los libros con historial)
+
+
+class Memo:
+    """Un ranking por lector y modelo: los 32 hibridos piden los mismos
+    rankings de ALS y del Two-Tower (ver experimento 42)."""
+
+    def __init__(self, modelo):
+        self.modelo = modelo
+        self._clave, self._rk = None, None
+
+    def rank_topk(self, id_lector, candidatos, k):
+        clave = (id_lector, id(candidatos), k)
+        if clave != self._clave:
+            self._clave, self._rk = clave, self.modelo.rank_topk(id_lector, candidatos, k)
+        return self._rk
+
+    def predict_rating(self, *args):
+        return self.modelo.predict_rating(*args)
 
 
 def main():
     train, val, universo = cargar_datos(split="validation", comun=True)
-    print("PROTOCOLO COMUN -- train_tune={:,} validation={:,}".format(len(train), len(val)),
+    train_libros = set(train["id_libro"])
+    final = CONFIG_FINAL["router"]
+    print("PROTOCOLO COMUN -- train_tune={:,} validation={:,}".format(len(train), len(val)), flush=True)
+    print("config final del hibrido: {} | umbrales {} x pesos de ALS {}".format(final, UMBRALES, PESOS_ALS),
           flush=True)
-    print("umbral actual: 10 | barrido: {}\n".format(UMBRALES), flush=True)
 
     filas = []
     for seed in SEEDS:
-        print("=" * 70)
         t0 = time.time()
-        cf = crear_modelo("cf_classic", seed=seed)
+        cf = crear_modelo("cf_classic", seed=seed, entrenar_svd=False)
         cf.fit(train)
         tt = crear_modelo("two_tower", seed=seed, criticas_variant="tune")
         tt.fit(train)
-        print("seed {} -- componentes entrenados ({:.0f}s)".format(seed, time.time() - t0),
-              flush=True)
-
-        # referencias: los dos componentes solos, con el MISMO evaluador
-        for nombre, modelo in [("CF solo", cf), ("Two-Tower solo", tt)]:
-            r = evaluate(modelo, val, universo, train=train, seed=seed)
-            print("  {:16s} ndcg={:.4f} recall={:.4f} cold={:.4f} warm={:.4f}".format(
-                nombre, r["ndcg@10"], r["recall@10"],
-                r.get("hitrate@10_cold", np.nan), r.get("hitrate@10_warm", np.nan)), flush=True)
-            filas.append({"seed": seed, "umbral": nombre, "ndcg@10": r["ndcg@10"],
-                          "recall@10": r["recall@10"],
-                          "hit_cold": r.get("hitrate@10_cold", np.nan),
-                          "hit_warm": r.get("hitrate@10_warm", np.nan)})
-
+        cf, tt = Memo(cf), Memo(tt)
+        modelos = {("CF solo", np.nan): cf, ("Two-Tower solo", np.nan): tt}
         for u in UMBRALES:
-            t1 = time.time()
-            ro = RouterRecommender(umbral=u, seed=seed, cf=cf, tt=tt)
-            ro.fit(train)
-            r = evaluate(ro, val, universo, train=train, seed=seed)
-            marca = "  <-- actual" if u == 10 else ""
-            print("  umbral={:<5d}      ndcg={:.4f} recall={:.4f} cold={:.4f} warm={:.4f}"
-                  "  ({:.0f}s){}".format(
-                      u, r["ndcg@10"], r["recall@10"],
-                      r.get("hitrate@10_cold", np.nan), r.get("hitrate@10_warm", np.nan),
-                      time.time() - t1, marca), flush=True)
-            filas.append({"seed": seed, "umbral": u, "ndcg@10": r["ndcg@10"],
-                          "recall@10": r["recall@10"],
-                          "hit_cold": r.get("hitrate@10_cold", np.nan),
-                          "hit_warm": r.get("hitrate@10_warm", np.nan)})
-        pd.DataFrame(filas).to_csv(SALIDA / "umbral_router.csv", index=False)
+            for p in PESOS_ALS:
+                ro = crear_hibrido(cf, tt, seed=seed, modo="mixto", umbral=u, peso_cf=p)
+                ro.fit(train)
+                modelos[(u, p)] = ro
+        multi = e40.Multi(modelos)
+        evaluate(multi, val, universo, train=train, seed=seed)
+        for (u, p), rk in multi.rankings.items():
+            nd, rc, fr, ca, _ = e40.metricas(rk, val, train_libros)
+            filas.append({"seed": seed, "umbral": u, "peso_als": p, "ndcg@10": nd.mean(), "recall@10": rc.mean(),
+                          "hit_cold": fr, "hit_warm": ca})
+        print("seed {} lista ({:.0f}s)".format(seed, time.time() - t0), flush=True)
+        pd.DataFrame(filas).to_csv(dir_resultados() / "umbral_router.csv", index=False)
 
     d = pd.DataFrame(filas)
-    m = d.groupby("umbral", sort=False)[["ndcg@10", "recall@10", "hit_cold", "hit_warm"]].mean()
-    print("\n" + "=" * 70)
-    print("PROMEDIO SOBRE {} SEEDS\n".format(len(SEEDS)))
-    print(m.round(4).to_string())
-
-    solo_num = d[d.umbral.apply(lambda x: not isinstance(x, str))]
-    mm = solo_num.groupby("umbral")["ndcg@10"].mean()
-    mejor = mm.idxmax()
-    actual = mm.get(10, float("nan"))
-    print("\n  umbral actual (10): ndcg={:.4f}".format(actual))
-    print("  mejor del barrido ({}): ndcg={:.4f}  ({:+.4f})".format(mejor, mm.max(), mm.max() - actual))
-    if mejor == 10:
-        print("  => el umbral 10 SE SOSTIENE con el Two-Tower actual")
-    elif mm.max() - actual < 0.003:
-        print("  => el mejor esta por encima de 10 pero DENTRO DEL RUIDO (~0.003): no se adopta")
-    else:
-        print("  => OJO: conviene mover el umbral a {}".format(mejor))
-    print("\nGuardado en {}/umbral_router.csv".format(SALIDA))
+    refs = d[d.peso_als.isna()].groupby("umbral", sort=False)["ndcg@10"].mean()
+    h = d[d.peso_als.notna()].groupby(["umbral", "peso_als"])["ndcg@10"].mean().unstack()
+    print()
+    print("PROMEDIO SOBRE {} SEEDS (NDCG@10)".format(len(SEEDS)))
+    print(refs.round(4).to_string())
+    print()
+    print(h.round(4).to_string())
+    elegido = h.loc[final.get("umbral", 10), final.get("peso_cf", 1.0) if final.get("modo") == "mixto" else 1.0]
+    print()
+    print("  config final: ndcg={:.4f} | mejor de la grilla: {:.4f} ({:+.4f})".format(
+        elegido, h.max().max(), h.max().max() - elegido))
 
 
 if __name__ == "__main__":

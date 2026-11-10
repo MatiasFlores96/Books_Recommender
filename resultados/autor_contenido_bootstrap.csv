@@ -1,0 +1,57 @@
+protocolo,grupo,a,b,interacciones,dif_hit,ic_inf,ic_sup
+catalogo completo,"con historial, autor conocido, no leído",Two-Tower,Regla,10172,0.00609516319307904,0.00311644040111968,0.009393986103474274
+catalogo completo,"con historial, autor leído",Two-Tower,Regla,3446,-0.019442832269297737,-0.029943946756207537,-0.008828040382563249
+catalogo completo,"sin historial, autor conocido, no leído",Two-Tower,Regla,1669,0.002396644697423607,0.0005202039757251141,0.0053829247562534295
+catalogo completo,"sin historial, autor desconocido",Two-Tower,Regla,1462,0.006155950752393981,0.0,0.015129950333528567
+catalogo completo,"sin historial, autor leído",Two-Tower,Regla,1118,-0.005366726296958855,-0.02787315510342745,0.014127105974265556
+catalogo completo,"sin historial, total",Two-Tower,Regla,4249,0.0016474464579901153,-0.004836508737880149,0.008267183629292752
+catalogo completo,"con historial, total",Two-Tower,Regla,13618,-0.0003671611102951975,-0.0035549991648697074,0.002819781508226009
+catalogo completo,"con historial, autor conocido, no leído",Two-Tower,Content-based con atributos,10172,0.007471490365709791,0.004928725455896222,0.010743151850578093
+catalogo completo,"con historial, autor leído",Two-Tower,Content-based con atributos,3446,-0.02118398142774231,-0.03300525506756858,-0.010333178749035738
+catalogo completo,"sin historial, autor conocido, no leído",Two-Tower,Content-based con atributos,1669,0.002396644697423607,0.0005518157339349393,0.005112680133380605
+catalogo completo,"sin historial, autor desconocido",Two-Tower,Content-based con atributos,1462,0.006155950752393981,0.0,0.014548433943884567
+catalogo completo,"sin historial, autor leído",Two-Tower,Content-based con atributos,1118,-0.018783542039355994,-0.04112492136830003,0.0009448614209551098
+catalogo completo,"sin historial, total",Two-Tower,Content-based con atributos,4249,-0.0018827959519887032,-0.008399089844255574,0.004256830932707487
+catalogo completo,"con historial, total",Two-Tower,Content-based con atributos,13618,0.00022029666617711852,-0.0032227864568477593,0.0034465046501493336
+catalogo completo,"con historial, autor conocido, no leído",Regla,Content-based con atributos,10172,0.0013763271726307512,0.00042398035698862493,0.002515645691911963
+catalogo completo,"con historial, autor leído",Regla,Content-based con atributos,3446,-0.0017411491584445734,-0.0080863745297962,0.004282585854345212
+catalogo completo,"sin historial, autor conocido, no leído",Regla,Content-based con atributos,1669,0.0,0.0,0.0
+catalogo completo,"sin historial, autor desconocido",Regla,Content-based con atributos,1462,0.0,0.0,0.0
+catalogo completo,"sin historial, autor leído",Regla,Content-based con atributos,1118,-0.013416815742397137,-0.02327748998910858,-0.0032589346305078666
+catalogo completo,"sin historial, total",Regla,Content-based con atributos,4249,-0.0035302424099788185,-0.006274728539104274,-0.0008915789123322206
+catalogo completo,"con historial, total",Regla,Content-based con atributos,13618,0.000587457776472316,-0.0011588563672006505,0.002404152684563757
+catalogo completo,"con historial, autor conocido, no leído",Híbrido conmutado,Híbrido ALS + CB con atributos,10172,-0.001081399921352733,-0.0033664542258471006,0.001103026885244377
+catalogo completo,"con historial, autor leído",Híbrido conmutado,Híbrido ALS + CB con atributos,3446,0.005513639001741149,0.0006429281435961063,0.010416738072388264
+catalogo completo,"sin historial, autor conocido, no leído",Híbrido conmutado,Híbrido ALS + CB con atributos,1669,0.004793289394847214,0.0016114204087612628,0.009280778353357376
+catalogo completo,"sin historial, autor desconocido",Híbrido conmutado,Híbrido ALS + CB con atributos,1462,0.009575923392612859,0.0,0.02371685496164048
+catalogo completo,"sin historial, autor leído",Híbrido conmutado,Híbrido ALS + CB con atributos,1118,0.03130590339892665,0.006468535105289122,0.051186667137802934
+catalogo completo,"sin historial, total",Híbrido conmutado,Híbrido ALS + CB con atributos,4249,0.01341492115791951,0.005889160170105249,0.02124777181825722
+catalogo completo,"con historial, total",Híbrido conmutado,Híbrido ALS + CB con atributos,13618,0.000587457776472316,-0.0016257476754208194,0.0025550811064333737
+muestreado,"con historial, autor conocido, no leído",Two-Tower,Regla,10172,0.11580810066850176,0.08605145987216464,0.14952163422320303
+muestreado,"con historial, autor leído",Two-Tower,Regla,3446,-0.2429483459082995,-0.27158388745491535,-0.21646894665711786
+muestreado,"sin historial, autor conocido, no leído",Two-Tower,Regla,1669,0.10497303774715398,0.07621187571455448,0.14113937640554197
+muestreado,"sin historial, autor desconocido",Two-Tower,Regla,1462,0.04952120383036936,0.03400076614355805,0.07066249141620902
+muestreado,"sin historial, autor leído",Two-Tower,Regla,1118,-0.08783542039355993,-0.13186400071515839,-0.0530712701699019
+muestreado,"sin historial, total",Two-Tower,Regla,4249,0.035161214403389034,0.02430462413385081,0.04767934200007864
+muestreado,"con historial, total",Two-Tower,Regla,13618,0.02502570127772067,0.017273993197928755,0.03371099461788425
+muestreado,"con historial, autor conocido, no leído",Two-Tower,Content-based con atributos,10172,0.17200157294534013,0.13369385836086842,0.2208110027297927
+muestreado,"con historial, autor leído",Two-Tower,Content-based con atributos,3446,-0.24306442251886246,-0.27139238764980167,-0.21767138383422727
+muestreado,"sin historial, autor conocido, no leído",Two-Tower,Content-based con atributos,1669,0.06506890353505093,0.045078928995241775,0.0933350824587706
+muestreado,"sin historial, autor desconocido",Two-Tower,Content-based con atributos,1462,0.006839945280437756,-0.006319234761275712,0.021133518583923188
+muestreado,"sin historial, autor leído",Two-Tower,Content-based con atributos,1118,-0.08783542039355992,-0.12721554484668843,-0.054734365880096815
+muestreado,"sin historial, total",Two-Tower,Content-based con atributos,4249,0.004801129677571193,-0.004100650760175153,0.013566788759909765
+muestreado,"con historial, total",Two-Tower,Content-based con atributos,13618,0.06697018651784403,0.05250003806062565,0.08351524044696469
+muestreado,"con historial, autor conocido, no leído",Regla,Content-based con atributos,10172,0.05619347227683837,0.041407915417803184,0.07348586023435358
+muestreado,"con historial, autor leído",Regla,Content-based con atributos,3446,-0.00011607661056297128,-0.0057448676416142165,0.004775679262206769
+muestreado,"sin historial, autor conocido, no leído",Regla,Content-based con atributos,1669,-0.03990413421210305,-0.05514883175047351,-0.02833143714871101
+muestreado,"sin historial, autor desconocido",Regla,Content-based con atributos,1462,-0.04268125854993161,-0.06014817269630857,-0.02917823249418071
+muestreado,"sin historial, autor leído",Regla,Content-based con atributos,1118,1.1916526203490051e-18,-0.011496471801070012,0.01161120435052692
+muestreado,"sin historial, total",Regla,Content-based con atributos,4249,-0.03036008472581784,-0.04075732617703209,-0.022333509665532967
+muestreado,"con historial, total",Regla,Content-based con atributos,13618,0.04194448524012337,0.0325626630337417,0.0533897984971297
+muestreado,"con historial, autor conocido, no leído",Híbrido conmutado,Híbrido ALS + CB con atributos,10172,-0.00414864333464412,-0.007501023489842851,-0.001190107891686257
+muestreado,"con historial, autor leído",Híbrido conmutado,Híbrido ALS + CB con atributos,3446,0.011491584445734187,0.003826951330148973,0.019633094357973276
+muestreado,"sin historial, autor conocido, no leído",Híbrido conmutado,Híbrido ALS + CB con atributos,1669,0.0762133013780707,0.054317372716081044,0.10590293539400472
+muestreado,"sin historial, autor desconocido",Híbrido conmutado,Híbrido ALS + CB con atributos,1462,0.027359781121751026,0.012673177725012323,0.046635954826738116
+muestreado,"sin historial, autor leído",Híbrido conmutado,Híbrido ALS + CB con atributos,1118,-0.0041144901610017885,-0.03965746554418368,0.02545103187249458
+muestreado,"sin historial, total",Híbrido conmutado,Híbrido ALS + CB con atributos,4249,0.0382678277241704,0.02795430266376174,0.05026736142798771
+muestreado,"con historial, total",Híbrido conmutado,Híbrido ALS + CB con atributos,13618,-0.00019092377735350203,-0.0030202101686868502,0.0026202166559599264

@@ -55,6 +55,21 @@ DIRECTOS = [("Aleatorio", "aleatorio", False), ("Popularidad", "popularity", Fal
 SEGMENTOS = ["0", "1-5", "6-20", "21-100", "101+"]
 
 
+class SoloRanking:
+    """Delega el ordenamiento y saltea la prediccion de puntuaciones, que este
+    analisis no usa (evaluate() la calcula siempre, fila por fila). El NDCG@10
+    no cambia. (2026-11-06)"""
+
+    def __init__(self, modelo):
+        self.modelo = modelo
+
+    def rank_topk(self, *args, **kwargs):
+        return self.modelo.rank_topk(*args, **kwargs)
+
+    def predict_rating(self, *args):
+        return 0.0
+
+
 def ndcg_orden_de_entrada(train, val, universo, lectores_frios, seed, k=10):
     """NDCG@k medio de los lectores sin historial cuando la lista queda en el
     orden de entrada. Reproduce la construccion de candidatos del evaluador."""
@@ -103,7 +118,7 @@ def main():
                 extra = {"criticas_variant": "tune"} if clave == "content_based" else {}
                 modelo = crear_modelo(clave, seed=seed, **extra)
                 modelo.fit(train)
-            nd = np.array(evaluate(modelo, val, universo, train=train, seed=seed)["_ndcg_por_usuario"])
+            nd = np.array(evaluate(SoloRanking(modelo), val, universo, train=train, seed=seed)["_ndcg_por_usuario"])
             res.append((nd.mean(), nd[frio].mean(), nd[~frio].mean()))
         directos[etiqueta] = np.mean(res, axis=0)
         print(f"  directo {etiqueta:24s} todos {directos[etiqueta][0]:.4f}  "

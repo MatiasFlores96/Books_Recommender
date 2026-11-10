@@ -115,6 +115,11 @@ def contar_parametros(modelo) -> int:
         v = getattr(modelo, attr, None)
         if isinstance(v, dict):
             total += sum(len(x) if hasattr(x, "__len__") else 1 for x in v.values())
+    # content-based con atributos (2026-11-06): la suma de puntuaciones de cada
+    # lector por autor, editorial y genero, como los perfiles de arriba
+    v = getattr(modelo, "_suma_lector", None)
+    if isinstance(v, dict):
+        total += sum(len(d) for por_lector in v.values() for d in por_lector.values())
     # el router no tiene parametros propios: son los de sus dos componentes
     for sub in ("cf", "tt"):
         v = getattr(modelo, sub, None)
@@ -146,11 +151,22 @@ def main():
     print("PROTOCOLO COMUN -- train={:,} | catalogo={:,} items".format(len(train), len(catalogo)))
     print("inferencia medida sobre {} usuarios, catalogo completo\n".format(len(usuarios)), flush=True)
 
+    # --modelos clave1 clave2 ...: re-mide solo esos modelos y reemplaza sus
+    # filas en el CSV existente (2026-11-06, para re-medir el hibrido sin SVD
+    # sin volver a medir los demas)
+    claves = MODELOS_TABLA_MAESTRA
+    previas = []
+    if "--modelos" in sys.argv:
+        claves = sys.argv[sys.argv.index("--modelos") + 1:]
+        assert claves and set(claves) <= set(MODELOS_TABLA_MAESTRA), claves
+        previas = pd.read_csv(SALIDA / "costo_computacional.csv").to_dict("records")
+
     filas = []
-    for clave in MODELOS_TABLA_MAESTRA:
+    for clave in claves:
         # cf_classic se mide SOLO con ALS: en la tesis su SVD es la fila `svd`
-        # (2026-09-24), y medirlo junto inflaria el costo de ALS
-        extra = {"entrenar_svd": False} if clave == "cf_classic" else {}
+        # (2026-09-24), y medirlo junto inflaria el costo de ALS. Lo mismo el
+        # hibrido (2026-11-06): en la tesis es ALS + Two-Tower, sin SVD.
+        extra = {"entrenar_svd": False} if clave in ("cf_classic", "router") else {}
         modelo = crear_modelo(clave, seed=SEED, **extra)
         t0 = time.perf_counter()
         modelo.fit(train)
@@ -172,9 +188,11 @@ def main():
         print("  {:18s} entrenamiento {:7.1f}s | inferencia {:8.1f} ms/usuario | "
               "{:>12,} parametros propios | {:>11,} externos".format(
                   ETIQUETAS[clave], t_fit, t_inf * 1000, n_par, n_ext), flush=True)
-        pd.DataFrame(filas).to_csv(SALIDA / "costo_computacional.csv", index=False)
+        nuevas = {f["clave"]: f for f in filas}
+        todas = ([nuevas.get(p["clave"], p) for p in previas] if previas else filas)
+        pd.DataFrame(todas).to_csv(SALIDA / "costo_computacional.csv", index=False)
 
-    d = pd.DataFrame(filas).set_index("modelo")
+    d = pd.DataFrame(todas).set_index("modelo")
     base = d.loc["ALS"]
     print("\n" + "=" * 78)
     print("RELATIVO A ALS (la baseline de ranking de referencia)\n")

@@ -1,4 +1,4 @@
-"""Figura 3.1 de la tesis: diagrama de la arquitectura del Two-Tower (2026-09-23).
+"""Figura 3.2 de la tesis: diagrama de la arquitectura del Two-Tower (2026-09-23).
 
 No sale de datos: dibuja la arquitectura de src/models/two_tower.py con la
 configuracion final de src/config_final.py (emb_dim=128, cs_drop=0.3,
@@ -6,7 +6,7 @@ autor y editorial de 32, resumen de 768 + genero one-hot de 19). Si cambia
 la arquitectura, hay que actualizar las cajas a mano.
 
 Uso:  python experimentos/25_figura_arquitectura.py
-Salida: informes/figuras/figura_3_1_two_tower.png (300 dpi) y .svg
+Salida: informes/figuras/figura_3_2_two_tower.png (300 dpi) y .svg
 """
 import sys
 from pathlib import Path
@@ -110,6 +110,6 @@ flecha(xv, yv, 50, 58.25)
 
 fig.tight_layout(pad=0.3)
 SALIDA.mkdir(parents=True, exist_ok=True)
-fig.savefig(SALIDA / "figura_3_1_two_tower.png", dpi=300, facecolor="white")
-fig.savefig(SALIDA / "figura_3_1_two_tower.svg", facecolor="white")
+fig.savefig(SALIDA / "figura_3_2_two_tower.png", dpi=300, facecolor="white")
+fig.savefig(SALIDA / "figura_3_2_two_tower.svg", facecolor="white")
 print("ok", SALIDA)

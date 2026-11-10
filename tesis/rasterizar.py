@@ -11,6 +11,7 @@ Uso:  python tesis/rasterizar.py dispersion:figura_4_1_dispersion [cruce:figura_
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 FIGURAS = Path(__file__).resolve().parents[1] / "informes" / "figuras"
@@ -20,10 +21,17 @@ EDGE = next(p for p in [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application
 
 def rasterizar(svg: Path, png: Path, escala: int = 2) -> None:
     ancho, alto = map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', svg.read_text(encoding="utf-8")).groups())
-    subprocess.run([str(EDGE), "--headless", "--disable-gpu", "--hide-scrollbars",
-                    f"--force-device-scale-factor={escala}", f"--window-size={ancho},{alto}",
-                    f"--screenshot={png}", svg.resolve().as_uri()],
-                   check=True, capture_output=True, timeout=120)
+    antes = png.stat().st_mtime_ns if png.exists() else None
+    # Perfil temporal propio: con el perfil por defecto, Edge puede terminar sin
+    # error y sin escribir el PNG (paso en la v10), y quedaba el anterior.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
+        subprocess.run([str(EDGE), "--headless", "--disable-gpu", "--hide-scrollbars",
+                        f"--user-data-dir={perfil}",
+                        f"--force-device-scale-factor={escala}", f"--window-size={ancho},{alto}",
+                        f"--screenshot={png}", svg.resolve().as_uri()],
+                       check=True, capture_output=True, timeout=120)
+    if not png.exists() or png.stat().st_mtime_ns == antes:
+        raise RuntimeError(f"Edge no escribio {png.name}")
     print(f"{svg.name} -> {png.name}")
 
 

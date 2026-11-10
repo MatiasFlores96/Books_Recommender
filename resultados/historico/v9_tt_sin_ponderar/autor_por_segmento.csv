@@ -1,0 +1,19 @@
+variante,seed,segmento,interacciones,hit@10
+final,42,con historial,23531,0.21371807403000298
+final,42,"sin historial, autor conocido",4662,0.21042471042471042
+final,42,"sin historial, autor desconocido",2642,0.05299015897047691
+final,1,con historial,23531,0.2120606859037015
+final,1,"sin historial, autor conocido",4662,0.212998712998713
+final,1,"sin historial, autor desconocido",2642,0.04958364875094625
+final,2,con historial,23531,0.21099825761761082
+final,2,"sin historial, autor conocido",4662,0.222007722007722
+final,2,"sin historial, autor desconocido",2642,0.055639666919000755
+sin_autor,42,con historial,23531,0.22005014661510347
+sin_autor,42,"sin historial, autor conocido",4662,0.12548262548262548
+sin_autor,42,"sin historial, autor desconocido",2642,0.10068130204390613
+sin_autor,1,con historial,23531,0.21928519824911819
+sin_autor,1,"sin historial, autor conocido",4662,0.12612612612612611
+sin_autor,1,"sin historial, autor desconocido",2642,0.10181680545041635
+sin_autor,2,con historial,23531,0.22047511792953975
+sin_autor,2,"sin historial, autor conocido",4662,0.12505362505362505
+sin_autor,2,"sin historial, autor desconocido",2642,0.10598031794095382

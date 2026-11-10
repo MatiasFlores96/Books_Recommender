@@ -141,4 +141,11 @@ def main(seed: int = 42) -> None:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    # No tiene opciones: argparse esta para que --help (o una opcion
+    # desconocida) corte antes de escribir.
+    argparse.ArgumentParser(
+        description="Seudonimiza id_lector en data/processed/ (sobreescribe; "
+        "si ya esta seudonimizado no hace nada).").parse_args()
     main()

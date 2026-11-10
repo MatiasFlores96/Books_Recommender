@@ -1,20 +1,31 @@
 name: bookrec-thesis
+# Versiones con las que se produjeron los resultados de la tesis (2026-11).
 channels:
   - conda-forge
 dependencies:
-  - python=3.11
-  - pandas
-  - numpy
-  - scikit-learn
-  - pyyaml
-  - requests
-  - lxml
+  - python=3.12
+  - numpy=1.26.4
+  - pandas=2.2.2
+  - pyarrow
+  - scipy=1.13.1
+  - scikit-learn=1.5.1
+  - scikit-surprise=1.1.4
+  - matplotlib=3.9.2
+  - pyyaml=6.0.1
+  - requests=2.32.3
+  - lxml=5.2.1
+  - pytest=7.4.4
   - pip
   - pip:
-      - scikit-surprise
-      - implicit
-      - sentence-transformers
-      - mlflow
-      - jax
-      - keras
-      - pysentimiento
+      - torch==2.13.0          # CPU
+      - keras==3.11.2
+      - keras-rs==0.2.1
+      - implicit==0.7.2
+      - transformers==5.16.1
+      - sentence-transformers==6.0.1
+      - pysentimiento==0.7.3
+      - mlflow==3.16.0
+      - python-docx==1.2.0
+# Keras corre sobre torch: sin esto usa tensorflow, que no esta instalado.
+variables:
+  KERAS_BACKEND: torch

@@ -63,13 +63,18 @@ class HybridRecommender(BaseRecommender):
         als_regularization: float = 0.05,
         criticas_variant: str = "final",
         cb_ranking: str = "rating",
+        cb_pesos_atributos: dict | None = None,
         seed: int = 42,
     ):
         """`cb_ranking` (2026-09-23): que puntaje de content-based entra a la
         mezcla al rankear. "rating" (default, el de las corridas previas) es la
         nota predicha; "perfil" es la similitud al perfil del lector, el
         content-based de la configuracion final (CONFIG_FINAL). Con "rating"
-        la mezcla se media contra un content-based distinto del reportado."""
+        la mezcla se media contra un content-based distinto del reportado.
+
+        `cb_pesos_atributos` (2026-11-06): los pesos de autor, editorial y
+        genero del content-based (ver ContentBasedRecommender); None = solo el
+        resumen, como en las corridas previas."""
         assert 0.0 <= alpha <= 1.0, alpha
         assert rank_mode in ("rating", "als"), rank_mode
         self.alpha = alpha
@@ -79,7 +84,8 @@ class HybridRecommender(BaseRecommender):
             als_factors=als_factors, als_regularization=als_regularization, seed=seed,
         )
         self.cb = ContentBasedRecommender(
-            content_source=content_source, criticas_variant=criticas_variant, ranking=cb_ranking
+            content_source=content_source, criticas_variant=criticas_variant, ranking=cb_ranking,
+            pesos_atributos=cb_pesos_atributos,
         )
 
     def fit(self, train: pd.DataFrame, config: dict | None = None) -> None:

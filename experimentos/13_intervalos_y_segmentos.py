@@ -39,9 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 
-from src.config_final import cargar_datos, crear_modelo
+from src.config_final import cargar_datos, crear_modelo, crear_hibrido
 from src.evaluation.evaluator import evaluate
-from src.models.router import RouterRecommender
 
 SEED = 42
 N_BOOTSTRAP = 10000
@@ -68,7 +67,7 @@ def main():
     cf.fit(train)
     tt = crear_modelo("two_tower", seed=SEED)
     tt.fit(train)
-    ro = RouterRecommender(umbral=10, seed=SEED, cf=cf, tt=tt)
+    ro = crear_hibrido(cf, tt, seed=SEED)
     ro.fit(train)
     pop = crear_modelo("popularity", seed=SEED)
     pop.fit(train)

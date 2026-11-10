@@ -16,7 +16,8 @@ Detalles que el texto de la tesis da por sentados:
     fecha (carga retrospectiva).
 
 Uso:  python experimentos/27_estadisticas_dataset.py
-Salida: resultados/estadisticas_dataset.csv (una fila por estadistica)
+Salida: resultados/estadisticas_dataset.csv (una fila por estadistica) y
+resultados/distribuciones_dataset.csv (las dos distribuciones de la Figura 3.1)
 """
 
 import sys
@@ -119,6 +120,21 @@ def main():
     salida = dir_resultados() / "estadisticas_dataset.csv"
     pd.DataFrame(filas).to_csv(salida, index=False)
     print(f"\nGuardado en {salida}")
+
+    # 2026-11-06: distribuciones de la Figura 3.1 (puntuaciones y cola larga),
+    # sobre las mismas puntuaciones unicas que las estadisticas del 3.1
+    dist = []
+    for v, p in todas.rating.value_counts(normalize=True).sort_index().items():
+        dist.append({"distribucion": "puntuacion", "grupo": str(int(v)), "libros": np.nan, "puntuaciones": p})
+    tramos = [(1, 1, "1"), (2, 2, "2"), (3, 5, "3 a 5"), (6, 20, "6 a 20"), (21, 100, "21 a 100"),
+              (101, np.inf, "Más de 100")]
+    for lo, hi, etq in tramos:
+        en = por_libro[(por_libro >= lo) & (por_libro <= hi)]
+        dist.append({"distribucion": "puntuaciones_por_libro", "grupo": etq,
+                     "libros": len(en) / len(por_libro), "puntuaciones": en.sum() / por_libro.sum()})
+    salida = dir_resultados() / "distribuciones_dataset.csv"
+    pd.DataFrame(dist).to_csv(salida, index=False)
+    print(f"Guardado en {salida}")
 
 
 if __name__ == "__main__":

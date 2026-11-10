@@ -38,8 +38,18 @@ def evaluate(
     n_negativos: int = N_NEGATIVOS,
     seed: int = SEED,
     train: pd.DataFrame | None = None,
+    relevancia_minima: float | None = None,
 ) -> dict:
-    """`train_libros`: set de id_libro vistos en train -- si se pasa, se
+    """`relevancia_minima` (2026-11-06): si se pasa, solo cuentan como
+    relevantes los libros de test con puntuacion >= ese valor. Los demas libros
+    de test siguen en la lista de candidatos (los candidatos y los negativos
+    son exactamente los mismos que sin el parametro), pero no suman como
+    acierto: funcionan como libros que el lector leyo y no le gustaron. Los
+    lectores sin ningun libro relevante quedan fuera de los promedios. Mide si
+    el modelo ubica arriba los libros que le gustaron al lector y no solo los
+    que leyo (experimentos/35). Con None, nada cambia.
+
+    `train_libros`: set de id_libro vistos en train -- si se pasa, se
     agregan metricas segmentadas cold-start (libro sin interacciones en
     train) vs warm-start (plan, seccion 6.1: H2/H3 comparan justo este
     comportamiento, se diluye si solo se mira el agregado).
@@ -131,6 +141,12 @@ def evaluate(
         rng.shuffle(candidatos)
 
         ranking = model.rank_topk(id_lector, candidatos, k=len(candidatos))
+        if relevancia_minima is not None:
+            # despues de armar los candidatos: el filtro no toca el RNG ni la
+            # lista, solo que libros cuentan como acierto
+            positivos = {b: r for b, r in positivos.items() if r >= relevancia_minima}
+            if not positivos:
+                continue
         relevantes = set(positivos)
         ndcgs.append(ndcg_at_k(positivos, ranking, k))
         recalls.append(recall_at_k(relevantes, ranking, k))

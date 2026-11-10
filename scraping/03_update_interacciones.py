@@ -13,7 +13,7 @@ con = sqlite3.connect("data.db")
 cur = con.cursor()
 
 while True:
-    res = con.execute(f"SELECT id_lector, url_puntuaciones, cant_puntuaciones FROM lectores WHERE checked = 1")
+    res = con.execute("SELECT id_lector, url_puntuaciones, cant_puntuaciones FROM lectores WHERE checked = 1")
 
     rows = [(row[0], row[1], row[2]) for row in res.fetchall()]
     if len(rows) == 0:
@@ -31,7 +31,7 @@ while True:
     for p in range(1, 10000):
         print(".", end="", flush=True)
 
-        res2 = con.execute(f"SELECT count(*) AS cant FROM interacciones WHERE id_lector = ?", [id_lector])
+        res2 = con.execute("SELECT count(*) AS cant FROM interacciones WHERE id_lector = ?", [id_lector])
         cant_interacciones = res2.fetchone()[0]
 
         if cant_interacciones >= cant_puntuaciones:

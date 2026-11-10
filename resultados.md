@@ -1,13 +1,20 @@
 # Resultados — Tesis RecSys sobre quelibroleo.com
 
-*Bitácora de hallazgos a medida que se van generando. Referencias cruzadas al
-plan en [tesis_recsys_planificacion.md](tesis_recsys_planificacion.md).*
+*Bitácora de hallazgos a medida que se van generando, en orden cronológico
+(agosto a noviembre de 2026). Cada entrada tiene los números de su momento: los
+resultados finales son los de la re-corrida v10 (entrada del 2026-11-09, casi
+al final), y los CSV que reemplazó cada versión están en
+`resultados/historico/`. Algunas entradas citan archivos que ya no están en el
+repositorio, como el plan de trabajo de julio o los informes de los
+experimentos 23 y 24, que pasaron a ser los Anexos A y B
+(`informes/tablas_anexos.md`): la revisión del 2026-11-09, al final, dice
+cuáles salieron y por qué.*
 
 ---
 
 ## 2026-08-31 — Scraping completo de críticas de texto (H4)
 
-**Qué se hizo:** corrida completa de [05_criticas_libros.py](05_criticas_libros.py)
+**Qué se hizo:** corrida completa de [scraping/05_criticas_libros.py](scraping/05_criticas_libros.py)
 sobre los 48.067 libros con interacciones (duración ~22h). Antes de correrlo se
 detectaron y corrigieron dos bugs de xpath que hacían que el script no
 extrajera nada (nunca se había ejecutado contra el sitio real):
@@ -36,7 +43,8 @@ segundo pase corto de 05 para el delta, antes de congelar el dataset final.
 (`robertuito-sentiment-analysis`, es) sobre una muestra aleatoria de 5.000
 críticas con rating y texto ≥10 caracteres (seed 42). Script:
 [notebooks/validacion_criticas_h4.py](notebooks/validacion_criticas_h4.py).
-Datos: [notebooks/criticas_sentimiento_sample.csv](notebooks/criticas_sentimiento_sample.csv).
+Datos: `notebooks/criticas_sentimiento_sample.csv`, que no se versiona desde el
+2026-11-09 porque guarda el texto de las críticas (el script lo regenera).
 
 **Resultado:**
 
@@ -652,7 +660,8 @@ esto) sigue siendo el más fuerte.
 
 ## 2026-09-07 — Validación estadística H1: Two-Tower vs CF clásico (10 seeds)
 
-**Qué se hizo:** [notebooks/multiseed_two_tower_vs_cf.py](notebooks/multiseed_two_tower_vs_cf.py),
+**Qué se hizo:** `notebooks/multiseed_two_tower_vs_cf.py` (su sucesor es
+[experimentos/02_h1_multiseed.py](experimentos/02_h1_multiseed.py)),
 10 seeds (42,1,2,3,4,5,6,7,8,9) de Two-Tower (mejor config: `criticas_texto`,
 `cs_drop=0.3`, `emb_dim=64`, ranking) vs CF clásico, con el fix de
 reproducibilidad ya aplicado (`keras.utils.set_random_seed`). Wilcoxon
@@ -869,7 +878,7 @@ valores, calidad de texto (`criticas.texto`, `resumen`, `titulo`/`autor`,
 campos de `lectores`), y validación del modelo de embeddings en español.
 
 **Hallazgos:**
-- 1 caso de overlap train/test (`pirolito`/`frankenstein-1`) — verificado
+- 1 caso de overlap train/test (`L4704`/`frankenstein-1`) — verificado
   benigno: mismo rating, fechas genuinamente distintas (2017 vs 2025), el
   lector re-puntuó el mismo libro años después. No es leakage.
 - 0 duplicados por PK en ninguna tabla.
@@ -1028,7 +1037,7 @@ modelo (Popularidad, CF, Content-based, Two-Tower) entrenado sobre train
 completo, contra lo que el lector realmente puntuó en test. Resultado
 completo en [notebooks/analisis_cualitativo_resultados.txt](notebooks/analisis_cualitativo_resultados.txt).
 
-**Caso 1 — Muy activo** (`lohengrin`, 2.262 interacciones en train, domina
+**Caso 1 — Muy activo** (`L3531`, 2.262 interacciones en train, domina
 Histórica y aventuras): Popularidad da bestsellers genéricos sin relación;
 CF da 5 libros de Harry Potter seguidos, sin conexión con el historial real
 del usuario; Content-based falla por completo ("Plantas medicinales",
@@ -1036,7 +1045,7 @@ del usuario; Content-based falla por completo ("Plantas medicinales",
 tipo); **Two-Tower acierta el género dominante** (Histórica y aventuras:
 El Faraón Negro, Alatriste, Circo Máximo) — el mejor de los cuatro acá.
 
-**Caso 2 — Cold-start de lector** (`tommycaceres`, 0 interacciones en
+**Caso 2 — Cold-start de lector** (`L2165`, 0 interacciones en
 train): ningún modelo tiene señal real. CF y Two-Tower devuelven
 literalmente la misma lista — el fallback `candidatos[:k]` cuando el
 lector no está en `lector_idx`. **Hallazgo importante:** la recomendación
@@ -1047,7 +1056,7 @@ Confirma en un caso concreto algo que ya estaba en el diseño: H2/H3 cubren
 cold-start de **ítem**, no de **lector** — ningún modelo de los que
 implementamos resuelve un lector completamente nuevo.
 
-**Caso 3 — Gustos nicho** (`jdebabel`, 15 interacciones, domina Poesía/
+**Caso 3 — Gustos nicho** (`L9788`, 15 interacciones, domina Poesía/
 teatro): Popularidad y CF totalmente fuera de tema; **Content-based acierta
 de lleno** — los primeros 3 resultados son una colección de poesía real
 ("Inventario I/II"); Two-Tower se acerca (Ensayo, temas intelectuales) pero
@@ -5959,3 +5968,980 @@ resumen" guardando los aciertos por ítem (~40 min).
 
 - `experimentos/29_ablacion_two_tower.py`; `--resumen` arma la tabla.
 - `resultados/ablacion_two_tower.csv`, `_por_lector.npz` y `_resumen.csv`.
+
+---
+
+## 2026-10-14 — Capítulo 4 completo (4.4 a 4.11): experimentos 30, 31 y 33
+
+Las secciones 4.4 a 4.11 quedaron escritas en `tesis/borrador.md` y en el
+Google Doc, con las Tablas 4.5 a 4.16 y la Figura 4.2. Las tablas salen de
+`experimentos/32_tablas_capitulo_4.py` (→ `informes/tablas_capitulo_4.md`),
+que también imprime los números que cita el texto. Para escribir hicieron
+falta tres análisis nuevos.
+
+**Experimento 30: qué libros hay en cada segmento de historial y qué
+críticas tienen** (`experimentos/30_perfil_segmentos_y_criticas.py` →
+`perfil_segmentos.csv` y `cobertura_criticas.csv`).
+
+- **Los libros sin historial de test son novedades editoriales:**
+  - año de edición mediano 2025, contra 2017–2018 en los libros con 1 a 20
+    interacciones; el 65,5% de sus interacciones es de libros editados desde
+    2024;
+  - el 65,6% de esas interacciones tiene un autor conocido y el 96,3%, una
+    editorial conocida;
+  - reúnen 1,69 interacciones de test por libro, contra 1,24 en los libros
+    con una sola interacción.
+  - Esto explica por qué el Two-Tower acierta más en libros sin historial
+    (0.179) que en los de 1 a 5 interacciones: esos últimos son la cola larga
+    vieja.
+- **Ningún libro sin historial tiene críticas utilizables** (por
+  construcción). La disponibilidad crece con el historial: 31% de las
+  interacciones de test en libros con una interacción y más del 99% desde 21.
+  En total, el 47,8% de los libros del universo tiene críticas, y concentran
+  el 64,5% de las interacciones de test.
+- El 96,4% de los lectores de entrenamiento escribió al menos una crítica
+  utilizable.
+
+**Experimento 31: los cinco mejores en catálogo completo, de a pares**
+(`experimentos/31_catalogo_completo_pareado.py` →
+`catalogo_completo_pareado.csv`, `catalogo_completo_por_modelo.csv` y
+`catalogo_completo_por_lector.npz`; semilla 42, Wilcoxon por lector).
+
+- **BPR-MF, el híbrido y EASE no se distinguen** entre sí (p > 0,5 en los
+  tres pares).
+- **El híbrido supera a ALS** (p = 0,0005) **y al Two-Tower** (p = 0,046).
+  Con negativos muestreados no superaba al Two-Tower.
+- **ALS y el Two-Tower empatan** (p = 0,49). BPR-MF supera al Two-Tower
+  (p = 0,034), pero no a ALS (p = 0,13).
+- **Por qué cae el Two-Tower:**
+  - su hit frío pasa de 0.18 (negativos muestreados) a 0.012, porque cada
+    libro nuevo compite con todo el catálogo;
+  - su hit cálido es el más bajo de los cinco (0.0117, contra 0.0145 de ALS);
+  - pone un 4,1% de libros sin historial en sus listas.
+- **Por qué gana el híbrido:** conserva casi todo el acierto cálido de ALS
+  (0.0140) y la mayor parte del frío del Two-Tower (0.0092). Es el único que
+  combina los dos segmentos en este protocolo.
+- **BPR-MF sube por el acierto cálido** (0.0175, el más alto); su hit frío es
+  0.
+
+**Experimento 33: mecanismo del autor** (`experimentos/33_autor_por_segmento.py`
+→ `autor_por_segmento.csv`; validación, 3 semillas, final contra sin autor).
+
+| Libros (validación) | Interacciones | Final | Sin autor | Diferencia |
+|---|---|---|---|---|
+| Sin historial, autor conocido | 15,1% | 0.2151 | 0.1256 | −0.0896 |
+| Sin historial, autor desconocido | 8,6% | 0.0527 | 0.1028 | +0.0501 |
+| Con historial | 76,3% | 0.2123 | 0.2199 | +0.0077 |
+
+- Confirma con la configuración final lo que se había visto el 2026-09-14:
+  - toda la pérdida está en los libros nuevos de autor conocido (−42%);
+  - en los de autor desconocido el atributo resta, y sin él el acierto se
+    duplica.
+- El saldo es positivo porque los de autor conocido son mayoría (64%).
+
+**Google Doc:**
+
+- Inserción con `tesis/gdoc_insertar.py`, en fases y releyendo antes de cada
+  lote:
+  - texto (2 lotes);
+  - estilos (1);
+  - tablas (4);
+  - formato (4).
+- Verificado:
+  - los 80 bloques y las 12 tablas son idénticos al borrador;
+  - la exportación a PDF muestra las tablas con el estilo académico de las
+    anteriores.
+- La figura 4.2 queda como "[Imagen: figura_4_2_cruce.png]", para insertarla
+  a mano.
+
+## 2026-10-27 — Variación del Two-Tower con la misma semilla: generador global de Keras, no los hilos
+
+Surgió al revisar seis diferencias entre tablas que marcó otro chat (4.1 contra
+4.11, 3.5 contra 4.3, 3.6 contra 3.5, 4.12 contra 4.13, 4.9 contra 4.10 y el
+tiempo de la 4.16). Ninguna es un error de copia.
+
+**Mecanismo:**
+
+- `ColdStartDropout` (`src/models/two_tower.py:249`) arma su máscara con
+  `keras.random.uniform` sin semilla, así que usa el `SeedGenerator` global de
+  Keras.
+- `keras.utils.set_random_seed` (Keras 3.11.2) reinicia `random`, numpy y
+  torch, pero no ese generador. Se crea una vez por proceso y su estado avanza
+  con cada lote de entrenamiento.
+- Por eso, con la misma semilla, el resultado del Two-Tower depende de los
+  Two-Tower que se entrenaron antes en el mismo proceso. Es la única llamada
+  aleatoria sin semilla en `src/`.
+
+**Prueba:** "sin autor", semilla 42, validación, tres entrenamientos en un mismo
+proceso nuevo.
+
+| Entrenamiento | NDCG@10 | Hit frío | Hit cálido |
+|---|---|---|---|
+| A: primero del proceso | 0.418278 | 0.110487 | 0.221708 |
+| C: segundo, sin reiniciar el generador | 0.421571 | 0.115142 | 0.220645 |
+| B: tercero, reiniciando el generador | 0.418278 | 0.110487 | 0.221708 |
+
+- B es idéntico a A en todos los decimales, y A repite exactamente una corrida
+  anterior hecha en otro proceso. El entrenamiento en CPU con 8 hilos es
+  determinista.
+- A − C = 0.0033 de NDCG. Es el ruido de ~0.003 que usa la sección 3.8.
+
+**Qué explica:**
+
+- **4.9 contra 4.10:** "sin autor" quedó en una posición distinta en los
+  experimentos 29 y 33. La configuración final se entrenó primero en los dos y
+  salió idéntica en las tres semillas.
+- **4.12 contra 4.13:** en el 31, el Two-Tower es el primero que usa el
+  generador; en el 9 y en el 10 se entrena después de otros Two-Tower.
+- **4.1 contra 4.11 y 3.5 contra 4.3:** el Two-Tower propio del híbrido se
+  entrena en otra posición. ALS es determinista, así que la diferencia sale
+  toda de ahí.
+
+**BPR-MF sí varía por los hilos:**
+
+- `implicit` actualiza los factores en paralelo. Dos fits con semilla 42 dan
+  factores distintos (máx. |dif| = 0.022); con `num_threads=1` salen idénticos.
+- Por eso BPR-MF cambia entre la 4.12 y la 4.13 (NDCG 0.0306 contra 0.0304).
+  ALS y EASE coinciden exactos.
+- Neural CF no tiene llamadas aleatorias sin semilla. Por código es
+  determinista; no se midió.
+
+**Otra diferencia, que nadie marcó:** α = 0,0 en la 3.6 (0.1718) contra el
+*content-based* de la 4.3 (0.1725). Con lectores sin historial, el híbrido
+devuelve los candidatos sin reordenar (`hybrid.py`) y el *content-based*
+ordena un empate. El evaluador baraja los candidatos, así que los dos órdenes
+son al azar, pero distintos.
+
+**Qué queda:**
+
+- El comentario de `fit` en `two_tower.py` ("ALCANCE de esta semilla")
+  atribuye la variación a los hilos y es incorrecto.
+- No se cambia el comportamiento. Reiniciar el generador al comienzo de `fit`
+  haría reproducible cada entrenamiento, pero cambiaría todos los números del
+  Two-Tower ya reportados.
+- Texto de la tesis para corregir (lo aplica Matt): 3.10 y 5.5 atribuyen la
+  variación de los modelos neuronales a los hilos. Eso vale para BPR-MF,
+  no para el Two-Tower.
+
+---
+
+## 2026-10-29 — Cap. 6 y Anexos A y B escritos e insertados en el Doc
+
+Matt pidió el Cap. 6 y los anexos, con sentido respecto de lo ya escrito y en
+sus palabras. Antes de escribir se leyeron sus 134 párrafos editados en el Doc
+(sugerencias): reemplaza "constituye/resulta" por "es/son", "En consecuencia"
+por "Por lo tanto", "De este modo" por "Así", "por su parte" por "Por otro
+lado/En cambio", y saca "Se puede observar que". El texto nuevo sigue ese
+registro.
+
+**Qué se entregó:**
+
+- Cap. 6: 6.1 Conclusiones (objetivo, datos y protocolo, hipótesis con sus dos
+  matices, críticas, complementariedad e híbrido, protocolo y *rating* frente a
+  *ranking*, más allá de la precisión y costo, cierre) y 6.2 Trabajo futuro
+  (*cold-start* de lector, autores desconocidos, críticas solo en el
+  entrenamiento, codificador de texto y año de edición, criterio del híbrido,
+  generalización y evaluación en línea).
+- Anexo A: Tabla A.1 (configuración final de los 17 modelos, leída de
+  `config_final.py` y de los valores por defecto de cada clase), A.2 y A.3
+  (todas las rondas del ajuste de los modelos de referencia).
+- Anexo B: Tablas B.1 a B.6 (torres, contenido textual, atributos,
+  entrenamiento, regresión y calibración). Cada grupo muestra su configuración
+  vigente, como la Tabla 4.7.
+- Todas las tablas salen de `experimentos/34_tablas_anexos.py` →
+  `informes/tablas_anexos.md`.
+- Verificado en el Doc: los párrafos del Cap. 6 y de los anexos son idénticos
+  al borrador, y las celdas de las nueve tablas coinciden.
+
+**Hallazgos al armar los anexos:**
+
+1. **Criterio de adopción en los modelos de referencia.** User-kNN
+   (*shrink* 1.000, +0.0023) y BPR-MF (tasa 0,005, +0.0028) adoptaron mejoras
+   menores al ruido de 0.003; Item-kNN (k = 4.000, +0.0013) y ALS (α = 3 con
+   20 factores, +0.0015) no. El corte de hecho fue ~0.002. El Anexo A lo
+   describe tal cual y aclara que son diferencias muy menores que la ventaja
+   del Two-Tower sobre ALS. La oración de la 3.8 "En item-kNN, ALS y Neural CF
+   ... ninguna de las variaciones exploradas supera a la configuración
+   inicial" no es exacta para Item-kNN y ALS (las superan por menos de 0.002).
+2. **Torre del libro (experimento 07).** `pruebas_two_tower.md` atribuye al
+   `cs_drop` que la torre combinada tenga más acierto en frío que la de solo
+   contenido. No es así: la de solo contenido tampoco tiene autor ni
+   editorial, y la ablación de la 4.6 muestra que sin ellos el acierto en frío
+   con identificador (0.0952) queda por debajo del de solo resumen y género
+   (0.1161). El Anexo B lo atribuye al autor y la editorial.
+3. **"Los únicos modelos" en catálogo completo.** La 4.8 y la 5.1 dicen que el
+   Two-Tower y el híbrido son los únicos que recomiendan libros nuevos en
+   catálogo completo; solo se midió en los cinco modelos de la Tabla 4.13.
+4. **Calibración.** El Two-Tower calibrado (RMSE 2.3066, semilla 42) queda
+   apenas por debajo del modelo aleatorio en test (2.3226, Tabla 4.2).
+
+**Cambios en `tesis/gdoc_insertar.py`:** `--al-final` (los anexos van después
+de "Apéndices o Anexos"), números de tabla con letra (Tabla A.1) y, en la fase
+`estilos`, los marcadores de tabla se pasan a cuerpo: al insertar después de
+un título heredaban su salto de página, y la tabla con su epígrafe habría
+empezado en página nueva.
+
+
+---
+
+## 2026-11-06 — Sensibilidad a la definición de relevancia (experimento 35)
+
+**Por qué:** el Two-Tower se entrena con toda puntuación como positivo (3.6), así
+que un 1 cuenta igual que un 10. La pregunta esperable del jurado (la marcó
+también una revisión externa) es si acierta los libros que le van a gustar al
+lector y no solo los que va a leer.
+
+**Qué se hizo:** `experimentos/35_sensibilidad_relevancia.py`. ALS, el Two-Tower y
+el híbrido conmutado (umbral 10, armado con esos mismos dos), semilla 42,
+protocolo común, test con negativos muestreados, bajo tres definiciones de
+relevancia: todas las interacciones de test (la de la tesis), solo nota ≥ 7 y
+solo nota ≥ 8. Los candidatos y los negativos son idénticos en las tres
+(parámetro nuevo `relevancia_minima` de `evaluate()`, que con `None` no cambia
+nada): los libros de test con nota baja siguen en la lista pero no suman como
+acierto. Control: la fila "todas" reproduce exactamente la semilla 42 de
+`router_pareado_sampleado.csv` (diferencia 0.0000 en los tres modelos).
+
+Nota ≥ 7: 64,5% de las interacciones de test (825 de 878 lectores con al menos
+una); nota ≥ 8: 41,6% (766 lectores).
+
+| Relevancia | NDCG@10 ALS / TT / híbrido | Recall@10 ALS / TT / híbrido | Hit@10 frío TT / híbrido | Hit@10 cálido ALS / TT |
+|---|---|---|---|---|
+| Todas | 0.5777 / 0.6097 / 0.6169 | 0.4503 / 0.5017 / 0.5009 | 0.1779 / 0.1377 | 0.3022 / 0.2663 |
+| ≥ 7 | 0.5290 / 0.5507 / 0.5624 | 0.4694 / 0.5137 / 0.5166 | 0.2052 / 0.1583 | 0.3469 / 0.3008 |
+| ≥ 8 | 0.4566 / 0.4676 / 0.4851 | 0.4755 / 0.5180 / 0.5231 | 0.2092 / 0.1620 | 0.3590 / 0.3114 |
+
+Wilcoxon por lector (`sensibilidad_relevancia_pareado.csv`):
+
+- **Two-Tower − ALS:** Recall@10 significativo en las tres (p < 0,001). NDCG@10
+  solo con "todas" (+0.032, p = 0,0008); con ≥ 7, +0.022 (p = 0,33); con ≥ 8,
+  +0.011 (p = 0,83).
+- **Híbrido − ALS:** significativo en las dos métricas y las tres definiciones
+  (NDCG@10 +0.039, +0.033 y +0.028; p < 0,001).
+- **Híbrido − Two-Tower:** NDCG@10 no significativo con "todas" (p = 0,07, igual
+  que en la tesis), significativo con ≥ 7 (+0.012, p = 0,009) y ≥ 8 (+0.018,
+  p = 0,003). Recall@10 no significativo en ninguna.
+
+**Lectura:**
+
+1. El Two-Tower sigue metiendo en el top 10 más libros que al lector le
+   gustaron (Recall@10), y su acierto en libros sin historial SUBE al exigir
+   nota alta (0.178 → 0.205 → 0.209): los libros nuevos que recomienda
+   tienden a ser los que después gustaron.
+2. Su ventaja de NDCG@10 sobre ALS se achica y deja de ser significativa: mete
+   más libros relevantes en el top 10, pero no los ordena mejor que ALS.
+   Explicación probable, NO verificada: ALS usa la nota como confianza y el
+   Two-Tower trata un 1 igual que un 10, así que puede ubicar libros leídos y
+   mal puntuados por encima de los que gustaron. Para verificarlo habría que
+   medir dónde quedan los libros de test con nota < 7 en cada modelo.
+3. El híbrido conmutado es el más robusto: supera a ALS con cualquier
+   definición y, con nota alta, también al Two-Tower. Refuerza la conclusión
+   de la tesis (la combinación es la alternativa más robusta) y es coherente
+   con la hipótesis, que dice que el Two-Tower "compite" en precisión global.
+4. Es una sola semilla: sirve para la defensa, no para reemplazar la Tabla 4.4.
+
+**Cambio en `src/evaluation/evaluator.py`:** parámetro opcional
+`relevancia_minima` (por defecto `None`, sin efecto sobre ningún resultado
+publicado). Filtra qué libros cuentan como acierto después de armar los
+candidatos, sin tocar el generador aleatorio ni la lista.
+
+## 2026-11-06 — ¿Cuántos libros nuevos son de autores que el lector ya leyó?
+
+**Por qué:** en la revisión general de la tesis quedó abierta la pregunta
+esperable del jurado: la ablación (4.6) dice que el *cold-start* sale del autor
+y la editorial, pero ningún baseline usa el autor (el content-based solo usa el
+resumen). ¿Una regla simple tipo "novedades de autores que el lector ya leyó"
+alcanzaría al Two-Tower? Antes de correr nada, se midió cuánto margen tendría
+esa regla.
+
+**Cómo:** protocolo común (`cargar_datos`), autor y editorial de
+`libros.parquet`. "Autor leído" = el lector tiene en el entrenamiento al menos
+un libro de ese autor. Sin modelos, solo conteos.
+
+| Partición | Libros | Interacciones | Autor conocido | Autor leído por el lector | Editorial leída por el lector |
+|---|---|---|---|---|---|
+| Test | sin historial | 4.249 | 65,6% | 26,3% | 64,1% |
+| Test | con historial | 13.618 | 100% | 25,3% | 62,2% |
+| Validación | sin historial | 7.304 | 63,8% | 23,7% | 56,6% |
+| Validación | con historial | 23.531 | 100% | 21,4% | 52,2% |
+
+**Lectura:**
+
+- El 65,6% de "autor conocido" reproduce el número de la 4.4 (control).
+- Una regla por autor solo puede acertar, en los libros nuevos, el 26,3% cuyo
+  autor el lector ya leyó, pero ahí probablemente acierte mucho: con 100
+  negativos al azar, casi ningún negativo comparte autor con el historial.
+  El Two-Tower tiene 0.180 de acierto en ese segmento, así que el resultado de
+  la comparación no es obvio.
+- El argumento propio del Two-Tower estaría en el 39% restante de autores
+  conocidos que el lector NO leyó (65,6% − 26,3%): ahí una regla no tiene
+  señal y el Two-Tower puede transferir lo que aprendió de otros lectores.
+- Propuesta a Matt (pendiente de su OK): (1) regla sin parámetros por autor,
+  después editorial, después popularidad; (2) content-based con autor,
+  editorial y género en el vector del libro, con pesos elegidos en
+  validación; (3) separar el acierto frío en tres grupos: autor leído, autor
+  conocido no leído, autor desconocido.
+
+## 2026-11-06 — Experimento 36: regla por autor, content-based con atributos y su híbrido
+
+**Por qué:** la entrada anterior. Matt dio el OK para medir las tres cosas
+propuestas, y se sumó un control que surgió de los primeros números: si el
+content-based con autor, editorial y género casi iguala al Two-Tower en libros
+nuevos, ¿un híbrido conmutado ALS + ese content-based iguala al híbrido de la
+tesis?
+
+**Cómo** (`experimentos/36_autor_y_contenido.py`, 57 min):
+
+- `src/models/content_based.py`: parámetro opcional `pesos_atributos`. Suma al
+  vector de cada libro el one-hot de autor, editorial y género, cada bloque con
+  la raíz de su peso; con el perfil "perfil", el puntaje suma, por atributo,
+  peso × (suma de las notas que el lector dio a libros con ese valor). Con
+  `None` (default) es exactamente el modelo publicado.
+- `src/models/regla_atributos.py`: regla sin parámetros. Ordena por cantidad de
+  libros del mismo autor que el lector puntuó en el entrenamiento (opcional:
+  después editorial y género), después por el puntaje de Popularidad (m=2000)
+  y desempata al azar por (semilla, lector).
+- Validación (semillas 42, 1 y 2): pesos del content-based por barrido por
+  coordenadas sobre 0 a 10.000; variante de la regla; umbral del híbrido ALS +
+  content-based con atributos entre los mismos valores de la Tabla 3.5.
+- Test: los ocho modelos sobre exactamente los mismos candidatos (cinco
+  semillas) y catálogo completo con la semilla 42.
+- Controles: ALS, el Two-Tower y el híbrido conmutado reproducen al último
+  decimal `router_pareado_sampleado.csv` (exp. 10) en las cinco semillas y
+  `catalogo_completo_por_modelo.csv` (exp. 31). Los grupos de autor reproducen
+  la entrada anterior (26,3% / 39,3% / 34,4%). El barrido reproduce
+  exactamente el NDCG de la clase real con los pesos elegidos.
+- Primera corrida con la grilla hasta 100: el peso del autor quedó en el borde.
+  Con la grilla hasta 10.000 el barrido elige lo mismo (autor 100, editorial 1,
+  género 1), ahora dentro de la grilla.
+
+**Validación (media de 3 semillas, NDCG@10):**
+
+| Modelo | NDCG@10 | Hit frío | Hit cálido |
+|---|---|---|---|
+| Content-based (resumen) | 0.1725 | 0.0814 | 0.0951 |
+| Content-based con atributos (autor 100, editorial 1, género 1) | 0.3374 | 0.1566 | 0.1695 |
+| Popularidad | 0.4385 | 0 | 0.2451 |
+| Regla (autor) — elegida | 0.4899 | 0.1144 | 0.2457 |
+| Regla (autor + editorial) | 0.4385 | 0.1359 | 0.2139 |
+| Regla (autor + editorial + género) | 0.4336 | 0.1397 | 0.2117 |
+| Híbrido ALS + CB con atributos, umbral 0 — elegido | 0.4240 | 0.1255 | 0.2194 |
+| Híbrido ALS + CB con atributos, umbral 10 | 0.4032 | 0.1161 | 0.2137 |
+
+- El content-based con atributos mejora +0.165 sobre el de resumen, en las
+  tres semillas (p < 1e-115). El género suma en el content-based (+0.012 en el
+  barrido), a diferencia del Two-Tower, donde queda dentro del ruido.
+- La regla supera al Two-Tower en validación (0.424, Tabla 3.5) por los 634
+  lectores sin historial: la regla les da el orden de Popularidad y el
+  Two-Tower, un orden al azar. En test hay solo 14.
+- El híbrido con el content-based solo mejora a ALS con umbral 0: con umbral 10
+  queda por debajo de ALS solo (0.4032 contra 0.4041). El del Two-Tower mejora
+  hasta umbral 30 (Tabla 3.5): el Two-Tower ordena mejor que ALS también los
+  libros con pocas interacciones; el content-based, solo los que no tienen
+  ninguna.
+
+**Test, negativos muestreados (media de 5 semillas):**
+
+| Modelo | NDCG@10 | Recall@10 | Hit frío | Hit cálido |
+|---|---|---|---|---|
+| Híbrido conmutado (ALS + Two-Tower) | 0.6177 | 0.5043 | 0.1389 | 0.2795 |
+| Híbrido ALS + CB con atributos | 0.6156 | 0.4986 | 0.1402 | 0.2759 |
+| Two-Tower | 0.6149 | 0.5081 | 0.1800 | 0.2678 |
+| ALS | 0.5756 | 0.4496 | 0.0017 | 0.3005 |
+| Regla (autor) | 0.5598 | 0.4364 | 0.1413 | 0.2459 |
+| Content-based con atributos | 0.4841 | 0.3703 | 0.1716 | 0.2040 |
+| Popularidad | 0.4581 | 0.3298 | 0 | 0.2310 |
+| Content-based (resumen) | 0.2017 | 0.1583 | 0.0720 | 0.1038 |
+
+Wilcoxon por lector (NDCG@10):
+
+- Regla < Two-Tower y Regla < ALS en las 5 semillas (p < 0,001); Regla >
+  Popularidad (p < 1e-20). En la Tabla 4.1 quedaría quinta, entre EASE e
+  item-kNN.
+- Content-based con atributos < Two-Tower en las 5 (−0.13, p < 1e-34).
+- Híbrido ALS + CB con atributos contra el híbrido de la tesis: −0.0021 de
+  media, el de la tesis adelante en 4 de 5 semillas, ninguna significativa
+  (p entre 0,11 y 0,67). Contra el Two-Tower: no significativo en ninguna.
+- Hit frío total (bootstrap por lector, acierto medio de las 5 semillas):
+  Two-Tower − Regla +0.039 [0.028; 0.052]; Two-Tower − CB con atributos
+  +0.008 [−0.001; 0.018].
+
+**Acierto por grupo de autor (test, muestreado, media de 5 semillas):**
+
+| Libros | Grupo | ALS | Two-Tower | Híbrido ALS+TT | CB atributos | Híbrido ALS+CB | Regla |
+|---|---|---|---|---|---|---|---|
+| Sin historial | Autor leído (26%) | 0.000 | 0.456 | 0.368 | 0.537 | 0.450 | 0.537 |
+| Sin historial | Autor conocido, no leído (39%) | 0.003 | 0.111 | 0.083 | 0.040 | 0.031 | 0.000 |
+| Sin historial | Autor desconocido (34%) | 0.002 | 0.047 | 0.027 | 0.043 | 0.028 | 0.000 |
+| Con historial | Autor leído | 0.406 | 0.382 | 0.380 | 0.631 | 0.372 | 0.630 |
+| Con historial | Autor no leído | 0.265 | 0.229 | 0.246 | 0.059 | 0.243 | 0.116 |
+
+IC 95% (bootstrap por lector): Two-Tower − CB con atributos: autor leído
+−0.081 [−0.121; −0.048], conocido no leído +0.071 [0.051; 0.100], desconocido
++0.005 [−0.008; 0.018]. Híbrido ALS+TT − híbrido ALS+CB: autor leído −0.082
+[−0.116; −0.055], conocido no leído +0.052 [0.036; 0.073], desconocido −0.001
+(n.s.).
+
+**Catálogo completo (semilla 42):** híbrido ALS + CB con atributos 0.0333,
+content-based con atributos 0.0314, regla 0.0308, híbrido de la tesis 0.0297,
+ALS 0.0260, Two-Tower 0.0251 (BPR-MF 0.0306 en el exp. 31). Híbrido ALS+CB
+contra el de la tesis: +0.0036, p = 0,078; contra el Two-Tower: +0.0082,
+p = 0,003. Regla contra Two-Tower y ALS: n.s. (p = 0,33 y 0,36).
+
+**Lectura:**
+
+1. La regla no alcanza al Two-Tower: le gana en lo obvio (novedades de autores
+   que el lector ya lee) y no tiene nada en el 74% restante de los libros
+   nuevos.
+2. Un content-based con los mismos atributos que la torre del libro casi
+   iguala al Two-Tower en libros nuevos (0.172 contra 0.180, n.s.), pero por
+   otro camino: gana con los autores que el lector ya leyó y pierde con los
+   que no leyó. La transferencia a autores no leídos (+0.071) es lo propio del
+   Two-Tower: sale de lo que aprendió de otros lectores.
+3. En precisión global el Two-Tower sigue siendo el mejor modelo individual;
+   al content-based con atributos le falta la señal colaborativa en los libros
+   con historial.
+4. Los dos híbridos no se distinguen en test, en ningún protocolo. En
+   validación el de la tesis queda arriba (0.4282 contra 0.4240), porque el
+   Two-Tower también mejora a ALS en los libros con pocas interacciones.
+5. Para la tesis: la segunda parte de la hipótesis ("los supera ampliamente
+   en los libros sin historial") vale contra los 14 modelos de referencia,
+   pero no contra un content-based con los mismos atributos. Coincide con lo
+   que ya dice la 5.1 (la ventaja viene del autor y la editorial, no del
+   resumen). Decisión de Matt pendiente: cómo incorporarlo al texto.
+
+## 2026-11-06 (noche) — Decisión: el content-based con atributos reemplaza al de solo resumen
+
+**Decisión de Matt** (después de ver el experimento 36):
+
+- El *content-based* con autor, editorial y género (pesos 100, 1 y 1 respecto
+  del resumen, elegidos en validación) **reemplaza** al *content-based* de solo
+  resumen como modelo de referencia. Es aplicar el procedimiento de la 3.8: la
+  variante que mejora en validación (+0.165 de NDCG@10, 3/3 semillas) se adopta.
+- Quedan **fuera de la tesis** la regla por autor y el híbrido ALS +
+  *content-based* con atributos. Sus resultados quedan registrados en la entrada
+  anterior; sirven para la defensa (el híbrido empata con el de la tesis).
+- SVD sale de la descripción del híbrido conmutado: el híbrido es ALS +
+  Two-Tower y solo ordena. Su costo se re-midió sin SVD
+  (`14_costo_computacional.py --modelos router`, `entrenar_svd=False`):
+  297,5 s de entrenamiento, 172,7 ms de inferencia y 13.369.494 parámetros
+  (Two-Tower + ALS). La diferencia de tiempos con la medición anterior
+  (286,9 s y 156,1 ms) es ruido de medición.
+
+**Cambios de código:**
+
+- `src/config_final.py`: `content_based` con `pesos_atributos`.
+- `src/models/hybrid.py`: `cb_pesos_atributos` (el híbrido ponderado de la
+  3.7 usa el *content-based* de la configuración final).
+- `src/models/router.py`: `entrenar_svd` (default True, como lo publicado).
+- `experimentos/14`: `--modelos` (re-mide filas sueltas) y cuenta las sumas
+  por atributo del *content-based* como parámetros.
+- `experimentos/31`: `--sumar` agrega el *content-based* al catálogo completo
+  sin re-entrenar los otros cinco modelos (BPR-MF varía entre corridas).
+- `experimentos/36`: el *content-based* de solo resumen se pide explícito
+  (`pesos_atributos=None`), así el experimento sigue reproduciéndose.
+- `experimentos/38_ajuste_atributos_content_based.py`: el barrido de pesos por
+  semilla, para la Tabla A.2 (que reporta la semilla 42).
+- Resultados de la v8 archivados en `resultados/historico/v8_cb_resumen/`.
+
+**Re-corridas** (`--modelos content_based` + `22_fusionar_parciales.py`): 01
+(test y validación), 09, 31 `--sumar`, 14, 26 (híbrido ponderado), 28
+(validación por lector), 16 (Figuras 4.1 y 4.3) y 38. Control: el
+*content-based* nuevo da en test exactamente lo mismo que en el experimento 36
+(NDCG@10 0.4841, *hit* frío 0.1716) y en validación 0.3374. El RMSE no cambia
+(2.2388): la predicción de puntuaciones no usa los atributos.
+
+**Resultados con el *content-based* nuevo (2026-11-07):**
+
+| Medida | Antes (solo resumen) | Ahora (con atributos) |
+|---|---|---|
+| Test, NDCG@10 / Recall@10 (5 semillas) | 0.2017 / 0.1583 | 0.4841 / 0.3703 (9.º de 17) |
+| Test, MAP@10 / MRR | 0.1367 / 0.3749 | 0.4354 / 0.6836 |
+| Test, *hit* frío / cálido | 0.0720 / 0.1038 | 0.1716 / 0.2040 |
+| RMSE | 2.2388 | 2.2388 (no cambia) |
+| Validación, todos / con historial | 0.1725 / 0.2210 | 0.3374 (10.º) / 0.4807 (9.º) |
+| Catálogo completo, NDCG@10 / Recall@10 | 0.0015 / 0.0013 | 0.0314 (1.º) / 0.0221 (3.º) |
+| Catálogo completo, *hit* frío / cálido | — | 0.0162 (el mayor) / 0.0117 (igual al Two-Tower) |
+| Cobertura / Gini / novedad / diversidad / serendipia | 0.0256 / 0.9939 / 17.33 / 0.3310 / 0.0017 | 0.0659 / 0.9684 / 14.92 / 0.5413 / 0.0259 (la mayor) |
+| Costo: entrenamiento / inferencia / parámetros | 1,3 s / 49,3 ms / 914.580 | 9,5 s / 76,9 ms / 1.396.102 |
+
+- Catálogo completo, Wilcoxon por lector del *content-based* contra ALS,
+  Two-Tower, híbrido, BPR-MF y EASE: p = 0,31; 0,21; 0,90; 0,55 y 0,71. Con
+  Holm sobre las 15 comparaciones de la Tabla 4.13 solo queda el híbrido sobre
+  ALS (p ajustado 0,0074): el híbrido sigue siendo el único que supera a ALS
+  en los dos protocolos.
+- Híbrido ponderado (Tabla 3.6, validación, α: NDCG@10 / *hit* frío): 0,0:
+  0.3368 / 0.1557; 0,3: 0.3868 / 0.0497; 0,5: 0.3987 / 0.0114; 0,7: 0.4104 /
+  0.0114; 0,9: 0.4081 / 0.0114; 1,0: 0.4030 / 0.0114. Ahora la mejor mezcla
+  supera levemente a ALS (antes empataba), pero queda debajo del híbrido
+  conmutado (0.4282) y pierde los libros nuevos.
+- Ajuste por semilla (experimento 38, Tabla A.2, semilla 42): 0.1705 →
+  autor 300: 0.3133 → editorial 1: 0.3243 → género 1: 0.3366 → (2.ª pasada)
+  autor 100: 0.3379. El barrido con la semilla 42 sola elige los mismos pesos.
+- Puestos que se corren: BaselineOnly pasa al 12.º en test; la popularidad al
+  10.º en test y en validación con historial; en catálogo completo, BPR-MF
+  2.º, híbrido 3.º y Two-Tower 7.º.
+- Consecuencia para el texto: la segunda parte de la hipótesis se verifica
+  solo en parte (el Two-Tower sigue con el mayor acierto en libros nuevos en
+  test, 0.1800, pero el *content-based* queda en 0.1716 y en validación y en
+  catálogo completo lo iguala o lo supera levemente).
+- `experimentos/26` y `28` evalúan con un envoltorio que saltea la predicción
+  de puntuaciones (no la usan); las métricas no cambian.
+- Documento de Matt con los cambios marcados: `tesis/entregas/Tesis de
+  Maestría - con cambios.docx` (129 cambios con control de cambios, autor
+  "Claude", más comentarios en las Figuras 4.1 y 4.3). La carpeta está en
+  `.gitignore`.
+
+## 2026-11-07 — Revisión de la implementación y del ajuste de SVD (experimento 39)
+
+**Por qué:** pedido de Matt ("revisá la implementación del SVD bien"). Además,
+en la Tabla A.3 el SVD final había quedado en el borde inferior de la grilla
+en factores (20), épocas (20) y tasa de aprendizaje (0,005), y su RMSE es peor
+que el de BaselineOnly, que es un caso particular de SVD.
+
+**Resultados** (`experimentos/39_revision_svd.py`, validación, semilla 42,
+`resultados/revision_svd.csv`):
+
+1. Código correcto. `_estimar` (puntaje de ordenamiento) contra `estimate()`
+   de surprise: diferencia máxima 1,8e-15. `predict_rating` contra la fórmula
+   con recorte a 1-10 y desconocidos: 0. Fila `svd` contra el SVD interno de
+   `cf_classic`: 0. El recorte afecta al 0,04% de las predicciones.
+2. Ajuste: desde la configuración final, factores 1-10, épocas 3-15, tasa
+   0,001-0,003 y regularización 0,3-0,5 empeoran todos (mejor vecino: 10
+   factores o tasa 0,003, 1.8095 contra 1.8089). El óptimo es interior.
+3. SVD contra BaselineOnly (RMSE de validación): BaselineOnly 1.7989; SVD sin
+   factores, solo sesgos por SGD, 1.8118; SVD final 1.8089. Los factores
+   aportan 0.003; la diferencia con BaselineOnly está en la estimación de los
+   sesgos (SGD con la regularización común contra mínimos cuadrados
+   alternados con regularización propia).
+4. Hipótesis descartada: que el SGD sobreajustara los sesgos de los libros
+   con una sola puntuación. |b_i| medio con 1 puntuación: SVD 0.123,
+   BaselineOnly 0.119; con más de 20: 0.481 y 0.465.
+
+**Propuesta a Matt (pendiente):** sumar a la Tabla A.3 los valores del lado
+inferior (10 factores, 15 épocas, tasa 0,003) y una oración en el Anexo A
+sobre por qué SVD no supera a BaselineOnly.
+
+## 2026-11-08 — Experimento 40: pruebas para mejorar el Two-Tower
+
+**Por qué:** Matt: "probaría cosas para mejorar al Two-Tower; a los otros ya
+los dejaría así". Dos ideas que salen de la tesis: la fidelidad al autor
+(experimento 36: el content-based con atributos le gana al Two-Tower en los
+autores que el lector ya leyó) y la nota en el entrenamiento (5.5: el
+Two-Tower trata un 1 como un 10).
+
+**Cambios en `src/models/two_tower.py`** (opcionales; con los defaults, el
+modelo publicado no cambia):
+
+- `perfil_lector`: la torre del lector suma a su identificador una proyección
+  del promedio, ponderado por la nota, de los vectores de los autores (y
+  editoriales) que leyó, con sus 64 valores de más peso (`PerfilUserTower`).
+- `peso_nota`: peso de cada ejemplo de entrenamiento según la nota ("lineal" =
+  nota / media; "cuadratico" = (nota / media)²; "umbral" = 1 si es 7 o más,
+  0,5 si no). keras_rs espera un peso por elemento de la lista: se repite el
+  de la fila.
+
+**Procedimiento:** validación, semillas 42, 1 y 2, contra la configuración
+vigente y sobre los mismos candidatos; también el híbrido conmutado con cada
+variante. El generador global de Keras se reinicia antes de cada
+entrenamiento, así que cada Two-Tower es "el primero del proceso".
+
+| Variante | Two-Tower NDCG@10 | dif | mejora | p<0,05 | Híbrido dif |
+|---|---|---|---|---|---|
+| Vigente | 0.4243 | — | — | — | — |
+| Perfil de autor | 0.4241 | −0.0003 | 1/3 | 1/3 | −0.0016 |
+| Perfil de autor y editorial | 0.4226 | −0.0018 | 1/3 | 0/3 | −0.0011 |
+| Peso por nota, lineal | 0.4276 | +0.0032 | 3/3 | 3/3 | +0.0009 |
+| Peso por nota, umbral 7 | 0.4270 | +0.0026 | 3/3 | 3/3 | +0.0006 |
+
+**Lectura:**
+
+- El perfil de autores no ayuda. El Two-Tower ya transfiere el autor por la
+  torre del libro; sumarlo del lado del lector no agrega señal.
+- Ponderar por la nota mejora al Two-Tower en las tres semillas, con p < 0,05
+  por lector en las tres. La lineal supera el criterio de la 3.8 por muy poco
+  (+0.0032 contra 0.003). Tiene sentido: el NDCG@10 pondera por la nota.
+- Casi no mueve al híbrido (+0.0009): ahí el Two-Tower ordena solo los libros
+  con hasta 10 interacciones, y la mejora está en los libros con historial.
+- Siguiente paso (experimento 41): ponderación cuadrática y un híbrido
+  "mixto" (Two-Tower solo en los libros nuevos y promedio de percentiles en
+  el resto).
+
+## 2026-11-08 — Experimento 41: híbrido "mixto" y ponderación cuadrática
+
+**Idea:** en la Tabla 4.11 la fusión de percentiles tiene el mayor acierto en
+los libros con historial, y la conmutación es la que conserva los libros
+nuevos. `RouterRecommender(modo="mixto")` junta las dos: Two-Tower solo en los
+libros con hasta `umbral` interacciones y, en el resto, `peso_cf` · ALS +
+(1 − `peso_cf`) · Two-Tower en percentiles. Además, ponderación cuadrática de
+la nota en el Two-Tower.
+
+**Resultados** (validación, 3 semillas, diferencia contra el híbrido vigente
+0.4286; `resultados/mejoras_hibrido.csv`):
+
+| Modelo | NDCG@10 | dif | mejora | p<0,05 |
+|---|---|---|---|---|
+| Two-Tower vigente / lineal / cuadrático | 0.4243 / 0.4276 / 0.4290 | | | |
+| Conmutado u10 + TT lineal | 0.4295 | +0.0009 | 3/3 | 1/3 |
+| Mixto u10, ALS 0,7 + TT vigente | 0.4335 | +0.0049 | 3/3 | 3/3 |
+| Mixto u0, ALS 0,5 + TT vigente | 0.4347 | +0.0061 | 3/3 | 2/3 |
+| Mixto u0, ALS 0,5 + TT lineal | 0.4359 | +0.0073 | 3/3 | 3/3 |
+| Mixto u0, ALS 0,5 + TT cuadrático | 0.4358 | +0.0072 | 3/3 | 3/3 |
+| Mixto u10, ALS 0,7 + TT cuadrático | 0.4353 | +0.0067 | 3/3 | 3/3 |
+
+- Two-Tower con ponderación cuadrática contra el vigente: +0.0040, +0.0050 y
+  +0.0049 por semilla (cumple la 3.8 con holgura; la lineal, +0.0028 a
+  +0.0035).
+- El híbrido mixto mejora al conmutado en todas las semillas, con cualquier
+  Two-Tower. La mejora sale de los libros con historial: promediar ALS y el
+  Two-Tower ahí mejora sobre ALS solo, y los libros nuevos siguen en el
+  Two-Tower.
+- Los mejores valores quedaron en el borde de lo probado (umbral 0, peso de
+  ALS 0,7, exponente 2): experimento 42 con la grilla ampliada.
+
+## 2026-11-08 — Experimento 42: exponente de la nota y grilla del híbrido mixto
+
+**Por qué:** el experimento 41 dejó las mejores opciones en el borde de lo
+probado. Acá se amplía: exponentes 2, 3 y 4 de la nota en el Two-Tower
+(normalizados a media 1) y la grilla umbral {0, 5, 10, 20} × peso de ALS
+{0,5; 0,6; 0,7; 0,8} del híbrido mixto, con cada Two-Tower. Validación,
+semillas 42, 1 y 2, mismos candidatos para todos y el generador de Keras
+reiniciado antes de cada entrenamiento
+(`resultados/ajuste_peso_nota_y_mixto.csv` y `_por_lector.parquet`).
+
+**Reproducibilidad:** las filas que comparte con el experimento 41 (ALS, el
+Two-Tower vigente, el cuadrático y los híbridos u10/0,7 y u0/0,5 con el
+cuadrático) dan idénticas en todos los decimales.
+
+**Two-Tower** (diferencia contra el vigente; las tres semillas mejoran y son
+significativas por lector en las tres):
+
+| Variante | NDCG@10 | dif | dif contra nota² por semilla | Hit frío | Hit cálido |
+|---|---|---|---|---|---|
+| Vigente (sin ponderar) | 0.4243 | — | | 0.1565 | 0.2123 |
+| nota² | 0.4290 | +0.0047 | — | 0.1538 | 0.2144 |
+| nota³ | 0.4301 | +0.0058 | +0.0025, +0.0004, +0.0004 | 0.1535 | 0.2148 |
+| nota⁴ | 0.4309 | +0.0065 | +0.0024, +0.0016, +0.0016 | 0.1524 | 0.2150 |
+
+- Las potencias 3 y 4 no superan a la cuadrática por más del margen de la 3.8
+  (+0.0011 y +0.0019): se mantiene la cuadrática.
+- El desvío entre semillas del Two-Tower vigente es 0.0028, del orden del
+  margen de ruido.
+- Cuanto más pesa la nota, algo menos de acierto en libros sin historial y algo
+  más en libros con historial.
+
+**Híbrido mixto con el Two-Tower cuadrático** (NDCG@10; referencia: conmutado
+u10 con el mismo Two-Tower, 0.4294, del experimento 41; el conmutado vigente
+con el Two-Tower vigente da 0.4286):
+
+| Umbral \ peso de ALS | 0,5 | 0,6 | 0,7 | 0,8 |
+|---|---|---|---|---|
+| 0 | 0.4358 | 0.4362 | 0.4364 | 0.4349 |
+| 5 | 0.4348 | 0.4351 | 0.4354 | 0.4347 |
+| 10 | 0.4342 | 0.4347 | 0.4353 | 0.4349 |
+| 20 | 0.4348 | 0.4354 | 0.4360 | 0.4354 |
+
+- Las 16 combinaciones mejoran al conmutado en las tres semillas (+0.0048 a
+  +0.0070) y están todas a menos de 0.003 de la mejor: la grilla es plana.
+- El acierto en libros sin historial baja al subir el umbral o el peso de ALS:
+  0.1549 con umbral 0 y peso 0,5 (el más alto de la grilla) contra 0.1386 con
+  umbral 20 y peso 0,8. El conmutado vigente tiene 0.1230.
+- Con nota⁴ el mejor híbrido llega a 0.4384, pero la diferencia contra el
+  mismo híbrido con nota² (0.4358) también queda dentro del margen.
+
+**Propuesta (pendiente del control en catálogo completo, experimento 43, y de
+Matt):**
+
+- Two-Tower: `peso_nota=2.0`. Es la mejor variante de la primera prueba
+  (experimento 41, +0.0047, 3/3) y la segunda prueba no la mejora por más del
+  margen.
+- Híbrido: `modo="mixto"`, `umbral=0`, `peso_cf=0.5`. El Two-Tower ordena solo
+  los libros sin interacciones y, en el resto, se promedian por igual los
+  percentiles de ALS y del Two-Tower. Es la mejor variante de la primera prueba
+  (experimento 41, +0.0064 contra el conmutado con el mismo Two-Tower, 3/3), la
+  grilla no la mejora por más del margen, no tiene parámetros afinados (umbral
+  mínimo y pesos iguales) y es la de mayor acierto en libros nuevos.
+
+## 2026-11-08 — Experimento 43: control en catálogo completo y decisión
+
+**Por qué:** los experimentos 40 a 42 eligen con negativos muestreados (el
+protocolo de la 3.8), pero la tesis sostiene que el híbrido supera a ALS en los
+dos protocolos (4.8). Con 48.868 candidatos, los libros sin historial que el
+híbrido le deja al Two-Tower compiten contra todo el catálogo. Antes de
+adoptar, se mide en catálogo completo sobre validación (test no se toca),
+semilla 42 (`resultados/catalogo_completo_candidatos.csv` y
+`_por_lector.parquet`). Las combinaciones se arman con la misma fórmula que
+`RouterRecommender`; verificado idéntico a la clase en 25 lectores para seis
+híbridos.
+
+| Modelo | NDCG@10 | Recall@10 | Hit frío | Hit cálido | Cobertura | p contra el híbrido vigente |
+|---|---|---|---|---|---|---|
+| ALS | 0.0272 | 0.0174 | 0.0000 | 0.0179 | 1,1% | 0,003 |
+| Two-Tower vigente | 0.0253 | 0.0166 | 0.0115 | 0.0136 | 4,7% | 0,014 |
+| Two-Tower nota² | 0.0270 | 0.0173 | 0.0126 | 0.0142 | 4,4% | 0,25 |
+| Híbrido vigente (conmutado u10 + TT vigente) | 0.0303 | 0.0198 | 0.0089 | 0.0167 | 1,7% | — |
+| Conmutado u10 + TT nota² | 0.0306 | 0.0204 | 0.0100 | 0.0167 | 1,7% | 0,98 |
+| **Mixto u0, pesos iguales + TT nota²** | **0.0323** | 0.0194 | **0.0207** | 0.0150 | 2,6% | 0,021 |
+| Mixto u0, ALS 0,8 + TT nota² (el mayor) | 0.0329 | 0.0206 | 0.0186 | 0.0162 | 2,4% | 0,0008 |
+
+- La ponderación por la nota también mejora al Two-Tower en catálogo completo
+  (0.0253 a 0.0270), donde queda empatado con ALS (p = 0,997).
+- Las cuatro variantes con umbral 0 son las mejores de la grilla también en
+  este protocolo (0.0323 a 0.0329); con umbrales mayores el híbrido baja.
+- El híbrido propuesto supera al vigente (p = 0,021) y a ALS (p = 0,002), y
+  más que duplica su acierto en libros nuevos, a cambio de algo de acierto en
+  libros con historial.
+
+**Validación por lector del híbrido propuesto** (Wilcoxon, experimento 42,
+semillas 42, 1 y 2):
+
+- Contra el híbrido vigente: +0.0087, +0.0060 y +0.0069 (p < 0,005 en las tres).
+- Contra el Two-Tower nota²: +0.0049, +0.0069 y +0.0085 (p < 10⁻⁵ en las tres).
+  Con el híbrido anterior, la tesis decía que no superaba al Two-Tower de forma
+  significativa.
+- Contra las otras combinaciones de la grilla (u0 con ALS 0,7; u10 con ALS
+  0,7): diferencias de ±0.001, p > 0,07.
+
+**Decisión** (2026-11-08, con el pedido de Matt de mejorar el Two-Tower y el
+híbrido aunque haya que re-correr todo):
+
+- Two-Tower: `peso_nota=2.0`.
+- Híbrido: `modo="mixto"`, `umbral=0`, `peso_cf=0.5`.
+- Criterio: la regla de la 3.8 aplicada en secuencia. En la primera prueba
+  (experimento 41) ganan la ponderación cuadrática y el híbrido u0 con pesos
+  iguales; la segunda (experimento 42) no los mejora por más del margen; y el
+  catálogo completo no contradice la elección.
+- La configuración anterior queda como `CONFIG_VARIANTE=v9_tt_sin_ponderar` y
+  sus resultados en `resultados/historico/v9_tt_sin_ponderar/`.
+
+**Cambios de código para la re-corrida:**
+
+- `TwoTowerRecommender.fit` reinicia el generador global de Keras: cada
+  entrenamiento es reproducible e independiente del orden. El comentario viejo
+  atribuía la variación a los hilos; era el generador.
+- Caché opcional de entrenamientos del Two-Tower (`TT_CACHE_DIR`). La clave
+  cubre los parámetros, la semilla, las filas de entrenamiento y el contenido
+  cargado, y lo cargado es idéntico a reentrenar. No se usa en el 04 ni en
+  el 14.
+- `config_final.crear_hibrido(cf, tt, seed, **overrides)`: los experimentos
+  construyen el híbrido desde la config final, no con `umbral=10` escrito a
+  mano (10, 11, 12, 13, 15, 31, 35 y 36).
+- Experimento 10: controles de fusión (mismo peso) y de conmutación pura (mismo
+  umbral). Experimento 11: grilla umbral × peso de ALS (Tabla 3.5).
+  Experimento 31: `--actualizar` (solo el Two-Tower y el híbrido; BPR-MF queda
+  como está). 16, 32 y 34 adaptados a las salidas nuevas.
+
+## 2026-11-09 — Re-corrida v10: Two-Tower con la nota² e híbrido nuevo
+
+**Qué:** todo lo que depende del Two-Tower o del híbrido, con la configuración
+adoptada el 2026-11-08 (experimentos 01 test y validación, 02, 04, 09, 10, 11,
+12, 13, 14, 15, 22, 28, 29, 31 `--actualizar`, 33, 35 y 36; después 16, 32 y
+34). Sin fallos. Los resultados anteriores quedan en
+`resultados/historico/v9_tt_sin_ponderar/`.
+
+**Orden y tiempos** (en CPU, unas 9 h 40 en total). Con el caché del Two-Tower
+(`TT_CACHE_DIR`), salvo en el 04, que entrena Neural CF después del Two-Tower en
+el mismo proceso, y en el 14, que mide tiempos:
+
+| Paso | Experimentos | Tiempo |
+|---|---|---|
+| 1 | 01 test y 01 `--split validation --seeds 3`, los dos con `--modelos two_tower_regression two_tower router` | 51 y 50 min |
+| 2 | 09 con los mismos `--modelos`; 22 | 62 min; segundos |
+| 3 | 10; 02 | 39 y 50 min |
+| 4 | 15; 13; 31 `--actualizar`; 28; 11 | 11, 6, 3, 30 y 8 min |
+| 5 | 29 desde cero (se borran `ablacion_two_tower.csv` y su `_por_lector.npz`, que si no retoma); 29 `--resumen` | 2 h 33; segundos |
+| 6 | 33; 12; 35 | 14, 28 y 12 min |
+| 7 | 04; 14 `--modelos two_tower_regression two_tower router`, sin caché | 15 y 11 min |
+| 8 | 16; 32; 34 | segundos |
+| 9 | 36 | 34 min |
+
+**Controles:**
+
+- Validación: el Two-Tower da 0.4290 y el híbrido 0.4358, idénticos a los del
+  experimento 42. Cada entrenamiento del Two-Tower es reproducible bit a bit.
+- Las filas de Neural CF de la calibración (experimento 04) salen idénticas.
+- El experimento 33 reproduce exactamente las semillas de la ablación (29):
+  la Tabla 4.10 ya no necesita aclarar que difiere de la 4.9.
+- Los controles internos de 35 (contra el 10) y de 36 (contra el 10 y el 31)
+  dan diferencia 0.
+
+**Test, negativos muestreados (cinco semillas):**
+
+| Modelo | NDCG@10 | Recall@10 | Hit frío | Hit cálido |
+|---|---|---|---|---|
+| Two-Tower (antes → ahora) | 0.6149 → 0.6249 | 0.5081 → 0.5121 | 0.1800 → 0.1764 | 0.2678 → 0.2710 |
+| Híbrido (antes → ahora) | 0.6179 → 0.6389 | 0.5067 → 0.5204 | 0.1382 → 0.1785 | 0.2792 → 0.2757 |
+| Fusión de percentiles | 0.5908 | 0.4661 | 0.0017 | 0.3076 |
+| Conmutación pura (umbral 0) | 0.6149 | 0.4973 | 0.1374 | 0.2779 |
+
+- El híbrido es el mejor en NDCG@10, Recall@10, MAP@10, MRR y hit frío.
+- Híbrido contra el Two-Tower: significativo en las cinco semillas en NDCG@10
+  (IC 95% de la semilla 42: 0.011 a 0.024) y en cuatro en Recall@10. Antes no
+  lo era en ninguna.
+- Híbrido contra la fusión y contra la conmutación pura: significativo en las
+  cinco semillas.
+- Two-Tower contra ALS (diez semillas): de 0.042 a 0.054 en NDCG@10, p < 0,001
+  en todas; IC 0.029 a 0.056.
+
+**Catálogo completo (semilla 42):**
+
+- Híbrido 0.0393 (primero; antes 0.0295, tercero), content-based 0.0314,
+  BPR-MF 0.0306, EASE 0.0290, Two-Tower 0.0265 (quinto; antes 0.0251,
+  séptimo), ALS 0.0260.
+- El híbrido supera a los otros cinco de la Tabla 4.13: p < 0,001 contra ALS
+  y el Two-Tower, 0,003 contra EASE, 0,011 contra el content-based y 0,029
+  contra BPR-MF. Con Holm siguen significativas las tres primeras.
+- ALS y el Two-Tower siguen empatados (p = 0,80).
+- Mecanismo: en los libros con historial el híbrido promedia dos percentiles,
+  que solo llegan arriba si los dos modelos coinciden, así que los libros
+  nuevos que el Two-Tower ubica primero llegan con más facilidad al top 10.
+  Ocupan el 10,9% de sus listas, contra el 4,2% en las del Two-Tower, y el hit
+  frío se duplica (0.0144 → 0.0287). Con negativos muestreados el efecto es
+  leve (0.1764 → 0.1785).
+
+**Otros cambios:**
+
+- Ablación (Tabla 4.9): sin contenido −0.052. La editorial pasa a ser
+  significativa en 2 de 3 semillas (−0.0045); el resumen y el género siguen
+  dentro del ruido.
+- Autor (Tabla 4.10): los libros nuevos de autor conocido caen un 39,9% sin
+  el autor (antes 41,6%).
+- Robustez 2024: el híbrido supera al Two-Tower en las tres semillas (antes
+  en una).
+- Relevancia ≥ 7 (experimento 35): el Two-Tower ahora supera a ALS en NDCG@10
+  con p = 0,0004 (antes p = 0,33). La ponderación resuelve la limitación de la
+  5.5.
+- Calibración del Two-Tower: afín 2.38 (antes 2.31). La isotónica empeora a
+  2.87 (antes 2.33).
+- Costo: Two-Tower 291 s y 34 ms por lector; híbrido 289 s y 157 ms.
+- Composición: el híbrido duplica la cobertura de ALS (2,2% contra 1,0%) y
+  pasa a ser el primero en serendipia.
+
+- Experimento 36 (autor y content-based), re-corrido con el Two-Tower nuevo,
+  con controles exactos contra el 10 y el 31.
+  - En las novedades de autores conocidos que el lector no leyó, el Two-Tower
+    acierta 2,6 veces más que el content-based: 0.105 contra 0.040 (antes
+    2,8).
+  - En las de autores que ya leyó gana el content-based: 0.537 contra 0.449.
+  - En la 5.2, "casi tres veces más" pasa a "más del doble".
+- Pruebas: pasan las 48. La variante `previa` fallaba desde el content-based
+  con atributos, porque no sacaba los pesos de atributos. Ahora reproduce la
+  config v7 completa.
+
+**Documento:** `tesis/entregas/Tesis de Maestría - v10 con cambios.docx`, con
+cambios marcados sobre la base aceptada. Incluye las correcciones de la
+verificación de números (`tesis/entregas/verificacion_numeros.md`, no se versiona).
+
+## 2026-11-09 — Revisión del repositorio antes del commit
+
+**Privacidad:**
+
+- Cuatro nombres de usuario reales seguían en archivos versionados: los tres
+  casos del análisis cualitativo (`notebooks/analisis_cualitativo.py`, su
+  salida `analisis_cualitativo_resultados.txt` y su resumen en esta bitácora)
+  y el caso de *overlap* train/test de la revisión de datos. Se reemplazaron
+  por sus seudónimos (L3531, L2165, L9788 y L4704), verificados contra los
+  datos: 2.262, 0 y 15 interacciones en train, y el par con `frankenstein-1`.
+  Con los datos seudonimizados, el script vuelve a encontrar a sus lectores.
+- El barrido de la "Revisión de integridad de datos y reproducibilidad"
+  (2026-09-21, hallazgo 5) no los había detectado. Siguen en el historial de
+  git desde el primer commit (`509d004`). El repositorio es privado; antes de
+  hacerlo público, hay que reescribir el historial o publicar desde un
+  repositorio limpio.
+- Barrido nuevo: cada palabra de 5 o más caracteres de los archivos que se
+  versionan contra los 12.563 nombres del mapa, y cada columna de texto de
+  los CSV, parquet y npz. Quedan solo palabras comunes que coinciden con algún
+  nombre ("cualquier", "bloque", "lecturas", títulos de libros) e `id_libro`
+  numéricos que coinciden con nombres numéricos. Ningún `id_lector`
+  versionado es un nombre real.
+
+**Código:**
+
+- pyflakes no da avisos en todo el código que se versiona: se sacaron dos
+  imports y una variable sin uso, y cuatro f-strings sin variables del
+  scraping. Pasan las 48 pruebas.
+- `environment.yml` no correspondía al entorno de los resultados: pedía jax,
+  cuando Keras corre sobre torch por la variable `KERAS_BACKEND=torch` del
+  usuario, y le faltaban torch, keras-rs, scipy, matplotlib y python-docx.
+  Ahora fija las versiones que produjeron los resultados y define
+  `KERAS_BACKEND`. El README activaba un entorno con otro nombre.
+- README al día: experimentos 25 a 43, 48 pruebas, 17 modelos, el híbrido
+  nuevo y la reproducibilidad (el Two-Tower ya es reproducible bit a bit;
+  BPR-MF varía por los hilos).
+- Docstrings: el del router describía la conmutación pura como si fuera la
+  configuración final, y el del experimento 25 nombraba la Figura 3.1.
+- `configs/runs/two_tower_final.yaml` no reproducía el Two-Tower final: fijaba
+  5 épocas (la configuración final tiene 10). El de regresión partía del
+  Two-Tower de *ranking*, así que heredaba `peso_nota=2.0` y 8 negativos, y
+  fijaba `l2` 0,001 (el final tiene 0). Los dos pasan a tomar todo de
+  `src/config_final.py`, como `router_final.yaml`. Ningún resultado sale de
+  estos yaml: los experimentos usan `crear_modelo`.
+- `tesis/rasterizar.py` usa un perfil temporal de Edge y falla si el PNG no se
+  reescribe. Con el perfil por defecto, Edge podía terminar sin error y sin
+  escribir el PNG (pasó con las figuras de la v10, que se rasterizaron con un
+  perfil temporal).
+- `src/data/preprocessing.py`, `splitting.py` y `anonimizar.py` ignoraban las
+  opciones que no conocían: `python -m src.data.splitting --help` regeneró
+  los cuatro splits base. Quedaron idénticos (las mismas filas, lectores y
+  libros que `estadisticas_dataset.csv`, seudonimizados, y `--comunes
+  --verificar` coincide en los cuatro), pero `preprocessing` habría
+  sobreescrito `data/processed/` con los nombres sin seudonimizar. Ahora usan
+  argparse: `--help` muestra el uso y una opción desconocida corta antes de
+  escribir.
+
+**Fuera del repositorio** (pasan a `tesis/entregas/`, que no se versiona):
+`informes/redaccion_v10.md` (borrador superado), `informes/revision_cap5.md`
+(sus 20 párrafos están textuales en el borrador) e
+`informes/verificacion_numeros.md` (verificación del documento de Word).
+
+**Queda como estaba:** `tesis/borrador.md`, con los números anteriores a la
+v10 (lo dice su nota inicial).
+
+**Organización para la entrega** (Matt: que la estructura se entienda a simple
+vista):
+
+- README: arriba, «Cómo leer este repositorio», con la estructura (suma
+  `resultados/` y `configs/`), el mapa de cada tabla y figura de la tesis a
+  su experimento y su CSV, y los nombres que el código y los CSV conservan de
+  antes de la redacción ("CF clasico" y "ROUTER" son ALS y el híbrido
+  conmutado). Además, el orden entre los experimentos que leen la salida de
+  otro, la fila del 32 (Tablas 4.5 a 4.16, no 4.4 a 4.11) y las del 02 y el
+  15 sin "H1" ni "router".
+- `informes/pruebas_two_tower.md` y `tuning_baselines.md` (experimentos 23 y
+  24) se compilaron el 2026-11-06 y quedaron superados: el primero describe
+  el híbrido de conmutación pura y no tiene las pruebas 40 a 43, y el segundo
+  da el *content-based* de solo resumen. Salen del repositorio con sus dos
+  scripts: lo vigente son los Anexos A y B del experimento 34, que lee los
+  mismos CSV.
+- También sale `tesis_recsys_planificacion.md`, el plan de trabajo de julio,
+  con las hipótesis H1 a H4, que la tesis ya no usa. Las entradas que lo
+  citan quedan como estaban, y el encabezado de la bitácora avisa que ya no
+  está. El docstring del 34, el de `notebooks/validacion_criticas_h4.py` y la
+  primera celda de `notebooks/03_eda.ipynb` dejan de nombrar estos archivos.
+- Además salen:
+  - `informes/tablas_y_graficos.md`, la hoja de septiembre editada a mano,
+    con 9 modelos y los números de entonces. Lo vigente está en
+    `tablas_capitulo_4.md`, `tablas_anexos.md` y la tesis. El comentario de
+    `16_graficos.py` que la nombraba ahora dice para qué son los SVG sueltos.
+  - `notebooks/criticas_sentimiento_sample.csv`, que pasa al `.gitignore`:
+    guarda el texto completo de 5.000 críticas del sitio y nada lo lee. Su
+    resultado está en la entrada del 2026-08-31, y
+    `notebooks/validacion_criticas_h4.py` lo regenera desde `data.db`.
+  - `resultados/ndcg_por_usuario_{cf,tt}.npy` y
+    `resultados/curva_cruce_{cf,tt}.parquet`, de corridas sueltas de
+    septiembre: ningún script los escribe ni los lee, y ningún commit tuvo el
+    código que los generó.
+  - `informes/figuras/lector.png`, de octubre, que no estaba versionado: no es
+    una figura de la tesis, y nada lo genera ni lo usa.
+- `resultados/historico/v8_cb_resumen/` y `v9_tt_sin_ponderar/` eran copias
+  completas de los resultados. Quedan solo los archivos que cambiaron en la
+  versión siguiente: 11 de 68 en la v8 y 40 de 98 en la v9, sin contar los
+  `LEEME.md`. Los demás eran idénticos a los de la versión siguiente (57 de
+  la v8 contra la copia de la v9 y 53 de la v9 contra lo vigente), más las
+  copias de los archivos que salieron sin reemplazo (los cuatro de septiembre
+  y `lector.png`). `v7/` no se recorta: la usan un test y el experimento 21.
+- Esta bitácora: un encabezado que dice dónde están los resultados finales
+  y qué archivos citados ya no están, el orden y los tiempos de la re-corrida
+  v10, y dos enlaces rotos (el scraping de críticas y el script de semillas
+  que hoy es el experimento 02).
+- `resultados/historico/LEEME.md`: qué versión guarda cada carpeta y qué la
+  reemplazó.

@@ -339,6 +339,44 @@ class ContentUserTower(keras.Model):
         return self.proj(combined)
 
 
+class PerfilUserTower(keras.Model):
+    """Torre del lector con perfiles de atributos (2026-11-08, experimento 40).
+
+    u = id_emb(lector) + W . [perfil_autor ; perfil_editorial ; ...]
+
+    Cada perfil es el promedio, ponderado por la nota, de los vectores de los
+    valores del atributo (autores, editoriales) de los libros que el lector
+    puntuo en el entrenamiento, limitado a sus `k` valores con mas peso. Es la
+    version "dos torres" de lo que hace el content-based con atributos: la
+    afinidad del lector con los autores que ya lee. Los vectores de los valores
+    son propios de esta torre (no se comparten con la del libro).
+
+    `perfiles`: lista de (ids (num_users, k) int32, pesos (num_users, k)
+    float32, n_valores). El relleno lleva id 0 y peso 0, asi que no aporta. Un
+    lector sin valores tiene perfil nulo y queda solo con su id_emb."""
+
+    def __init__(self, num_users: int, emb_dim: int, l2: float, perfiles, perfil_dim: int = 32, **kwargs):
+        super().__init__(**kwargs)
+        reg = regularizers.l2(l2) if l2 > 0 else None
+        self.id_emb = layers.Embedding(num_users, emb_dim, embeddings_regularizer=reg)
+        self._ids = [keras.ops.convert_to_tensor(ids) for ids, _, _ in perfiles]
+        self._pesos = [keras.ops.convert_to_tensor(p) for _, p, _ in perfiles]
+        self.val_embs = [layers.Embedding(n, perfil_dim, embeddings_regularizer=reg) for _, _, n in perfiles]
+        self.proj = layers.Dense(emb_dim, kernel_regularizer=reg, use_bias=False)
+
+    def call(self, user_ids, training=False):
+        flat = keras.ops.reshape(user_ids, (-1,))
+        u = self.id_emb(flat)                                   # (batch, emb_dim)
+        vecs = []
+        for ids, pesos, emb in zip(self._ids, self._pesos, self.val_embs):
+            fila_ids = keras.ops.take(ids, flat, axis=0)        # (batch, k)
+            fila_p = keras.ops.take(pesos, flat, axis=0)        # (batch, k)
+            e = emb(fila_ids)                                   # (batch, k, perfil_dim)
+            vecs.append(keras.ops.sum(e * keras.ops.expand_dims(fila_p, -1), axis=1))
+        perfil = keras.ops.concatenate(vecs, axis=1) if len(vecs) > 1 else vecs[0]
+        return u + self.proj(perfil)
+
+
 class ContentItemTower(keras.Model):
     """`cat_sizes` agrega un embedding aprendido por cada ATRIBUTO CATEGORICO
     del item (2026-09-09 autor; 2026-09-14 generalizado a varios).
@@ -442,6 +480,8 @@ class TwoTower(keras.Model):
         cat_sizes=(),
         cat_drop: float = 0.0,
         cat_dim: int | None = None,
+        user_perfiles=None,
+        perfil_dim: int = 32,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -452,11 +492,15 @@ class TwoTower(keras.Model):
         # user_content_dim=None (default) -> torre de usuario simple, igual
         # que siempre. Si no, torre de usuario CON contenido agregado del
         # historial (ver ContentUserTower / build_user_content_profile).
-        self.user_tower = (
-            ContentUserTower(num_users, user_content_dim, emb_dim, l2)
-            if user_content_dim is not None
-            else layers.Embedding(num_users, emb_dim, embeddings_regularizer=reg)
-        )
+        # user_perfiles (2026-11-08): torre del lector con perfiles de
+        # atributos (ver PerfilUserTower). Devuelve (batch, emb_dim) a partir de
+        # los ids, igual que la torre simple, asi que el resto no cambia.
+        if user_content_dim is not None:
+            self.user_tower = ContentUserTower(num_users, user_content_dim, emb_dim, l2)
+        elif user_perfiles:
+            self.user_tower = PerfilUserTower(num_users, emb_dim, l2, user_perfiles, perfil_dim)
+        else:
+            self.user_tower = layers.Embedding(num_users, emb_dim, embeddings_regularizer=reg)
         # content_dim=None -> sin contenido (IDOnlyItemTower). use_id=False ->
         # sin ID (ContentOnlyItemTower), el extremo opuesto. Ambos en False a
         # la vez no tiene sentido (nada que aprender) -- se valida en
@@ -560,10 +604,34 @@ class TwoTowerRecommender(BaseRecommender):
         cat_drop: float = 0.0,
         cat_dim: int | None = None,
         criticas_variant: str = "final",
+        perfil_lector: tuple = (),
+        perfil_k: int = 64,
+        perfil_dim: int = 32,
+        peso_nota: str | float | None = None,
         seed: int = 42,
     ):
+        # parametros del constructor, para la clave del cache de fit (TT_CACHE_DIR)
+        self._params = {k: v for k, v in locals().items() if k not in ("self", "__class__")}
         assert objetivo in ("regression", "ranking"), objetivo
         assert criticas_variant in ("final", "tune"), criticas_variant
+        # perfil_lector (2026-11-08, experimento 40): atributos ("autor",
+        # "editorial") con los que la torre del lector arma su perfil (ver
+        # PerfilUserTower). () = torre simple, la publicada.
+        self.perfil_lector = tuple(perfil_lector)
+        assert set(self.perfil_lector) <= {"autor", "editorial"}, self.perfil_lector
+        assert not self.perfil_lector or (objetivo == "ranking" and not use_user_content), (
+            "perfil_lector solo con objetivo ranking y sin use_user_content"
+        )
+        self.perfil_k = perfil_k
+        self.perfil_dim = perfil_dim
+        # peso_nota (2026-11-08, experimento 40): peso de cada ejemplo de
+        # entrenamiento segun la nota del libro leido. None = todas pesan igual
+        # (lo publicado: un 1 cuenta como un 10). "lineal" = nota / nota media;
+        # "cuadratico" = nota^2, normalizado a media 1; un numero p = nota^p,
+        # normalizado a media 1; "umbral" = 1 si la nota es 7 o mas y 0,5 si no.
+        assert peso_nota in (None, "lineal", "cuadratico", "umbral") or isinstance(peso_nota, (int, float)), peso_nota
+        assert peso_nota is None or objetivo == "ranking", "peso_nota solo con objetivo ranking"
+        self.peso_nota = peso_nota
         # "final" (criticas con par en train, <=2024) para evaluar sobre test;
         # "tune" (pares en train_tune, <=2022) para elegir hiperparametros con
         # validation -- ver load_content (fix de fuga temporal, 2026-09-09).
@@ -646,21 +714,19 @@ class TwoTowerRecommender(BaseRecommender):
         return keras.optimizers.Adam(learning_rate=schedule, weight_decay=1e-4)
 
     def fit(self, train: pd.DataFrame, config: dict | None = None) -> None:
-        # Sin esto, dos corridas con el mismo seed no daban resultados
-        # identicos -- self.seed solo controlaba el sampleo de negativos
-        # (numpy), no la inicializacion de pesos de Keras/torch.
-        #
-        # ALCANCE de esta semilla (verificado 2026-09-10): deja la
-        # INICIALIZACION de pesos perfectamente determinista, pero NO el
-        # entrenamiento. torch sobre CPU usa 8 hilos y las reducciones en
-        # paralelo suman floats en orden variable (la suma de floats no es
-        # asociativa), asi que dos fits con el mismo seed difieren en ~0.003
-        # de NDCG. Forzar `torch.set_num_threads(1)` lo volveria determinista
-        # a costa de ~8x en tiempo de entrenamiento, que no compensa: la
-        # variacion es la MITAD de la varianza entre seeds (+/-0.0055), y
-        # todos los numeros que se reportan en la tesis son medias de
-        # multiples seeds con su desvio. Corolario practico: no citar un
-        # numero de un solo seed como si fuera exactamente reproducible.
+        # Semillas. set_random_seed fija la inicializacion de pesos y el
+        # sampleo de numpy, pero el dropout de cold-start usa el generador
+        # GLOBAL de Keras (global_seed_generator), que se crea una sola vez
+        # por proceso y set_random_seed no reinicia: sin el reinicio, el
+        # resultado de una misma semilla dependia de los modelos entrenados
+        # antes en la misma ejecucion (hasta ~0.003 de NDCG@10; la hipotesis
+        # vieja de este comentario, la suma no asociativa en 8 hilos, resulto
+        # no ser la causa). Con el reinicio, cada fit es reproducible bit a
+        # bit e independiente del orden (verificado 2026-11-08: experimentos
+        # 41 y 42 dan identico en las filas que comparten).
+        from keras.src.backend.common import global_state
+
+        global_state.set_global_attribute("global_seed_generator", None)
         keras.utils.set_random_seed(self.seed)
         rng = np.random.default_rng(self.seed)
         self.media_global = float(train["rating"].mean())
@@ -705,6 +771,10 @@ class TwoTowerRecommender(BaseRecommender):
             # Two-Tower necesita contenido para cada item -> restringido a
             # libros con contenido disponible en la fuente elegida.
             train = train[train["id_libro"].isin(self.content_libro_idx)].copy()
+
+        clave = self._clave_cache(train)
+        if clave is not None and self._cargar_cache(clave):
+            return
 
         lectores = train["id_lector"].unique()
         libros_train = train["id_libro"].unique()
@@ -802,6 +872,8 @@ class TwoTowerRecommender(BaseRecommender):
                 list_wise=True, num_hard_negatives=self.num_hard_negatives, use_id=self.use_id,
                 user_content_dim=user_content_dim, cat_sizes=cat_sizes,
                 cat_drop=self.cat_drop, cat_dim=self.cat_dim,
+                user_perfiles=self._perfiles_lector(train, libros_train) if self.perfil_lector else None,
+                perfil_dim=self.perfil_dim,
             )
             n = len(u)
             list_size = 1 + self.n_negativos
@@ -822,9 +894,21 @@ class TwoTowerRecommender(BaseRecommender):
                 inputs.append(cat_idx_por_libro_train[item_ids_matrix])
             if self.use_user_content:
                 inputs.append(user_content_train)
+            pesos = None
+            if self.peso_nota is not None:
+                nota = train["rating"].to_numpy(dtype=np.float32)
+                if self.peso_nota == "umbral":
+                    pesos = np.where(nota >= 7, 1.0, 0.5).astype(np.float32)
+                else:
+                    expo = {"lineal": 1.0, "cuadratico": 2.0}.get(self.peso_nota, self.peso_nota)
+                    pesos = nota ** expo / (nota ** expo).mean()
+                # keras_rs espera un peso por elemento de la lista: el mismo en
+                # toda la fila equivale a ponderar la lista entera
+                pesos = np.repeat(pesos[:, None], list_size, axis=1).astype(np.float32)
             self.model.fit(
                 inputs,
                 labels_matrix,
+                sample_weight=pesos,
                 epochs=self.epochs,
                 batch_size=self.batch_size,
                 verbose=0,
@@ -832,6 +916,84 @@ class TwoTowerRecommender(BaseRecommender):
 
         self._libro_idx_train = libro_idx_train
         self._precompute_embeddings()
+        if clave is not None:
+            self._guardar_cache(clave)
+
+    # Cache de fit (2026-11-08). Con la variable de entorno TT_CACHE_DIR, el
+    # resultado de cada fit (los embeddings de lectores y libros, que es todo
+    # lo que usan rank_topk y predict_rating) se guarda en disco y un fit
+    # identico lo reusa en vez de reentrenar. Como el fit es reproducible bit a
+    # bit (ver el reinicio del generador al principio de fit), reusar es
+    # equivalente a reentrenar. La clave cubre los parametros del constructor
+    # (semilla incluida), las filas de entrenamiento en orden y el contenido
+    # efectivamente cargado, asi que una ablacion que modifica el contenido no
+    # choca con la configuracion final. Sin la variable no cambia nada. No
+    # usarlo al medir tiempos de entrenamiento (experimento 14).
+    def _clave_cache(self, train: pd.DataFrame) -> str | None:
+        import hashlib
+        import os
+
+        if not os.environ.get("TT_CACHE_DIR"):
+            return None
+        h = hashlib.sha1(b"tt-cache-v1")
+        h.update(repr(sorted(self._params.items())).encode())
+        filas = pd.util.hash_pandas_object(train[["id_lector", "id_libro", "rating"]], index=False)
+        h.update(filas.to_numpy().tobytes())
+        if self.content_embeddings is not None:
+            h.update(np.ascontiguousarray(self.content_embeddings).tobytes())
+            h.update(repr(list(self.content_libro_idx.items())).encode())
+        return h.hexdigest()
+
+    def _cargar_cache(self, clave: str) -> bool:
+        import os
+
+        ruta = Path(os.environ["TT_CACHE_DIR"]) / f"{clave}.npz"
+        if not ruta.exists():
+            return False
+        z = np.load(ruta, allow_pickle=False)
+        self.lector_idx = {u: i for i, u in enumerate(z["lectores"].tolist())}
+        self.libro_idx = {b: i for i, b in enumerate(z["libros"].tolist())}
+        self.user_embeddings = z["user_embeddings"]
+        self.item_embeddings = z["item_embeddings"]
+        self.media_global = float(z["media_global"])
+        self.desde_cache = True
+        return True
+
+    def _guardar_cache(self, clave: str) -> None:
+        import os
+
+        carpeta = Path(os.environ["TT_CACHE_DIR"])
+        carpeta.mkdir(parents=True, exist_ok=True)
+        tmp = carpeta / f"{clave}.tmp.npz"
+        np.savez(tmp, lectores=np.array(list(self.lector_idx)), libros=np.array(list(self.libro_idx)),
+                 user_embeddings=self.user_embeddings, item_embeddings=self.item_embeddings,
+                 media_global=np.float64(self.media_global))
+        os.replace(tmp, carpeta / f"{clave}.npz")
+        self.desde_cache = False
+
+    def _perfiles_lector(self, train: pd.DataFrame, libros_train) -> list:
+        """Para cada atributo de `perfil_lector`: por lector, sus `perfil_k`
+        valores con mayor suma de notas y el peso de cada uno (la suma de notas,
+        normalizada a 1 dentro del lector). Indices 1..N para los valores vistos
+        en train, en el orden de `self.lector_idx`."""
+        meta = pd.read_parquet(UNIVERSO_PATH).set_index("id_libro")
+        en_train = set(libros_train)
+        perfiles = []
+        for c in self.perfil_lector:
+            valores = meta[c]
+            vistos = sorted({v for b, v in valores.items() if b in en_train and v is not None and v == v})
+            vidx = {v: i + 1 for i, v in enumerate(vistos)}
+            t = train.assign(v=train["id_libro"].map(valores).map(vidx)).dropna(subset=["v"])
+            suma = t.groupby(["id_lector", "v"])["rating"].sum()
+            ids = np.zeros((len(self.lector_idx), self.perfil_k), dtype=np.int32)
+            pesos = np.zeros((len(self.lector_idx), self.perfil_k), dtype=np.float32)
+            for lector, g in suma.groupby(level=0):
+                top = g.nlargest(self.perfil_k)
+                fila = self.lector_idx[lector]
+                ids[fila, : len(top)] = top.index.get_level_values(1).astype(np.int32)
+                pesos[fila, : len(top)] = top.to_numpy() / top.to_numpy().sum()
+            perfiles.append((ids, pesos, len(vistos) + 1))
+        return perfiles
 
     def _precompute_embeddings(self) -> None:
         """Embeddings de TODOS los libros con contenido (train + cold-start),

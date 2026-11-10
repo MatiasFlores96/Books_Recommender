@@ -18,9 +18,9 @@ from src.models.two_tower import TwoTowerRecommender
 PROCESSED_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 
 USUARIOS = {
-    "Muy activo": "lohengrin",
-    "Cold-start (nuevo en test)": "tommycaceres",
-    "Gustos nicho (Poesia/teatro)": "jdebabel",
+    "Muy activo": "L3531",
+    "Cold-start (nuevo en test)": "L2165",
+    "Gustos nicho (Poesia/teatro)": "L9788",
 }
 
 

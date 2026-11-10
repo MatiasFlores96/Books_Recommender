@@ -38,13 +38,29 @@ ALPHAS = [0.0, 0.3, 0.5, 0.7, 0.9, 1.0]
 SEEDS = [42, 1, 2]
 
 
+class SoloRanking:
+    """Delega el ordenamiento y saltea la prediccion de puntuaciones, que esta
+    tabla no usa (evaluate() la calcula siempre, fila por fila). Las metricas
+    de ranking no cambian. (2026-11-06)"""
+
+    def __init__(self, modelo):
+        self.modelo = modelo
+
+    def rank_topk(self, *args, **kwargs):
+        return self.modelo.rank_topk(*args, **kwargs)
+
+    def predict_rating(self, *args):
+        return 0.0
+
+
 def main():
     train, val, universo = cargar_datos(split="validation", comun=True)
     cb = CONFIG_FINAL["content_based"]
     print(f"validacion: train_tune={len(train):,} validation={len(val):,}", flush=True)
     t0 = time.time()
     h = HybridRecommender(alpha=1.0, content_source=cb["content_source"], rank_mode="als",
-                          cb_ranking=cb["ranking"], criticas_variant="tune", seed=42)
+                          cb_ranking=cb["ranking"], cb_pesos_atributos=cb.get("pesos_atributos"),
+                          criticas_variant="tune", seed=42)
     h.fit(train)
     print(f"submodelos entrenados ({time.time() - t0:.0f}s)", flush=True)
 
@@ -53,7 +69,7 @@ def main():
         h.alpha = alpha
         for seed in SEEDS:
             t0 = time.time()
-            r = evaluate(h, val, universo, train=train, seed=seed)
+            r = evaluate(SoloRanking(h), val, universo, train=train, seed=seed)
             filas.append({"alpha": alpha, "seed": seed, "ndcg@10": r["ndcg@10"],
                           "recall@10": r["recall@10"],
                           "hitrate@10_cold": r.get("hitrate@10_cold"),

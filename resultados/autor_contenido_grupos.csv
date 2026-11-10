@@ -1,0 +1,241 @@
+protocolo,seed,modelo,grupo,interacciones,hit@10
+muestreado,42,ALS,"con historial, autor conocido, no leído",10172,0.26533621706645694
+muestreado,42,ALS,"con historial, autor leído",3446,0.4112013929193268
+muestreado,42,ALS,"sin historial, autor conocido, no leído",1669,0.0017974835230677051
+muestreado,42,ALS,"sin historial, autor desconocido",1462,0.003419972640218878
+muestreado,42,ALS,"sin historial, autor leído",1118,0.0
+muestreado,42,Two-Tower,"con historial, autor conocido, no leído",10172,0.23073141958316948
+muestreado,42,Two-Tower,"con historial, autor leído",3446,0.3847939640162507
+muestreado,42,Two-Tower,"sin historial, autor conocido, no leído",1669,0.09586578789694428
+muestreado,42,Two-Tower,"sin historial, autor desconocido",1462,0.05677154582763338
+muestreado,42,Two-Tower,"sin historial, autor leído",1118,0.44633273703041143
+muestreado,42,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.2394809280377507
+muestreado,42,Híbrido conmutado,"con historial, autor leído",3446,0.3847939640162507
+muestreado,42,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.1006590772917915
+muestreado,42,Híbrido conmutado,"sin historial, autor desconocido",1462,0.06292749658002736
+muestreado,42,Híbrido conmutado,"sin historial, autor leído",1118,0.43917710196779963
+muestreado,42,Content-based,"con historial, autor conocido, no leído",10172,0.08857648446716476
+muestreado,42,Content-based,"con historial, autor leído",3446,0.14596633778293674
+muestreado,42,Content-based,"sin historial, autor conocido, no leído",1669,0.06470940683043738
+muestreado,42,Content-based,"sin historial, autor desconocido",1462,0.08002735978112176
+muestreado,42,Content-based,"sin historial, autor leído",1118,0.07602862254025045
+muestreado,42,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.0581989775855289
+muestreado,42,Content-based con atributos,"con historial, autor leído",3446,0.6320371445153802
+muestreado,42,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.040143798681845415
+muestreado,42,Content-based con atributos,"sin historial, autor desconocido",1462,0.04856361149110807
+muestreado,42,Content-based con atributos,"sin historial, autor leído",1118,0.5348837209302325
+muestreado,42,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.24272512780180888
+muestreado,42,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.3772489843296576
+muestreado,42,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.029958058717795086
+muestreado,42,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.030095759233926128
+muestreado,42,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.45080500894454384
+muestreado,42,Regla,"con historial, autor conocido, no leído",10172,0.11266220998820291
+muestreado,42,Regla,"con historial, autor leído",3446,0.6300058038305282
+muestreado,42,Regla,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,42,Regla,"sin historial, autor desconocido",1462,0.0
+muestreado,42,Regla,"sin historial, autor leído",1118,0.5313059033989267
+muestreado,42,Popularidad,"con historial, autor conocido, no leído",10172,0.22325992921745969
+muestreado,42,Popularidad,"con historial, autor leído",3446,0.2542077771329077
+muestreado,42,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,42,Popularidad,"sin historial, autor desconocido",1462,0.0
+muestreado,42,Popularidad,"sin historial, autor leído",1118,0.0
+catalogo completo,42,ALS,"con historial, autor conocido, no leído",10172,0.01228863546991742
+catalogo completo,42,ALS,"con historial, autor leído",3446,0.02089378990133488
+catalogo completo,42,ALS,"sin historial, autor conocido, no leído",1669,0.0
+catalogo completo,42,ALS,"sin historial, autor desconocido",1462,0.0
+catalogo completo,42,ALS,"sin historial, autor leído",1118,0.0
+catalogo completo,42,Two-Tower,"con historial, autor conocido, no leído",10172,0.007471490365709791
+catalogo completo,42,Two-Tower,"con historial, autor leído",3446,0.024956471271038887
+catalogo completo,42,Two-Tower,"sin historial, autor conocido, no leído",1669,0.002396644697423607
+catalogo completo,42,Two-Tower,"sin historial, autor desconocido",1462,0.006155950752393981
+catalogo completo,42,Two-Tower,"sin historial, autor leído",1118,0.04293381037567084
+catalogo completo,42,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.01061738104600865
+catalogo completo,42,Híbrido conmutado,"con historial, autor leído",3446,0.024956471271038887
+catalogo completo,42,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.004793289394847214
+catalogo completo,42,Híbrido conmutado,"sin historial, autor desconocido",1462,0.009575923392612859
+catalogo completo,42,Híbrido conmutado,"sin historial, autor leído",1118,0.08944543828264759
+catalogo completo,42,Content-based,"con historial, autor conocido, no leído",10172,0.0008847817538340543
+catalogo completo,42,Content-based,"con historial, autor leído",3446,0.0011607661056297156
+catalogo completo,42,Content-based,"sin historial, autor conocido, no leído",1669,0.0005991611743559018
+catalogo completo,42,Content-based,"sin historial, autor desconocido",1462,0.0006839945280437756
+catalogo completo,42,Content-based,"sin historial, autor leído",1118,0.0008944543828264759
+catalogo completo,42,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.0
+catalogo completo,42,Content-based con atributos,"con historial, autor leído",3446,0.0461404526987812
+catalogo completo,42,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.0
+catalogo completo,42,Content-based con atributos,"sin historial, autor desconocido",1462,0.0
+catalogo completo,42,Content-based con atributos,"sin historial, autor leído",1118,0.061717352415026835
+catalogo completo,42,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.011698780967361384
+catalogo completo,42,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.019442832269297737
+catalogo completo,42,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.0
+catalogo completo,42,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.0
+catalogo completo,42,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.05813953488372093
+catalogo completo,42,Regla,"con historial, autor conocido, no leído",10172,0.0013763271726307512
+catalogo completo,42,Regla,"con historial, autor leído",3446,0.044399303540336624
+catalogo completo,42,Regla,"sin historial, autor conocido, no leído",1669,0.0
+catalogo completo,42,Regla,"sin historial, autor desconocido",1462,0.0
+catalogo completo,42,Regla,"sin historial, autor leído",1118,0.04830053667262969
+catalogo completo,42,Popularidad,"con historial, autor conocido, no leído",10172,0.01219032638615808
+catalogo completo,42,Popularidad,"con historial, autor leído",3446,0.00783517121300058
+catalogo completo,42,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+catalogo completo,42,Popularidad,"sin historial, autor desconocido",1462,0.0
+catalogo completo,42,Popularidad,"sin historial, autor leído",1118,0.0
+muestreado,1,ALS,"con historial, autor conocido, no leído",10172,0.2654345261502163
+muestreado,1,ALS,"con historial, autor leído",3446,0.4053975623911782
+muestreado,1,ALS,"sin historial, autor conocido, no leído",1669,0.0035949670461354103
+muestreado,1,ALS,"sin historial, autor desconocido",1462,0.0006839945280437756
+muestreado,1,ALS,"sin historial, autor leído",1118,0.0
+muestreado,1,Two-Tower,"con historial, autor conocido, no leído",10172,0.23014156508061345
+muestreado,1,Two-Tower,"con historial, autor leído",3446,0.3885664538595473
+muestreado,1,Two-Tower,"sin historial, autor conocido, no leído",1669,0.1048532055122828
+muestreado,1,Two-Tower,"sin historial, autor desconocido",1462,0.05198358413132695
+muestreado,1,Two-Tower,"sin historial, autor leído",1118,0.4472271914132379
+muestreado,1,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.23908769170271332
+muestreado,1,Híbrido conmutado,"con historial, autor leído",3446,0.379570516540917
+muestreado,1,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.1048532055122828
+muestreado,1,Híbrido conmutado,"sin historial, autor desconocido",1462,0.058823529411764705
+muestreado,1,Híbrido conmutado,"sin historial, autor leído",1118,0.4400715563506261
+muestreado,1,Content-based,"con historial, autor conocido, no leído",10172,0.09005112072355485
+muestreado,1,Content-based,"con historial, autor leído",3446,0.1436448055716773
+muestreado,1,Content-based,"sin historial, autor conocido, no leído",1669,0.06411024565608149
+muestreado,1,Content-based,"sin historial, autor desconocido",1462,0.07455540355677155
+muestreado,1,Content-based,"sin historial, autor leído",1118,0.07960644007155634
+muestreado,1,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.05996854109319701
+muestreado,1,Content-based con atributos,"con historial, autor leído",3446,0.6302959953569356
+muestreado,1,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.041941282204913125
+muestreado,1,Content-based con atributos,"sin historial, autor desconocido",1462,0.036935704514363885
+muestreado,1,Content-based con atributos,"sin historial, autor leído",1118,0.5411449016100179
+muestreado,1,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.244789618560755
+muestreado,1,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.3717353453279164
+muestreado,1,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.03235470341521869
+muestreado,1,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.02667578659370725
+muestreado,1,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.4490161001788909
+muestreado,1,Regla,"con historial, autor conocido, no leído",10172,0.11669288242233583
+muestreado,1,Regla,"con historial, autor leído",3446,0.6337782936738248
+muestreado,1,Regla,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,1,Regla,"sin historial, autor desconocido",1462,0.0
+muestreado,1,Regla,"sin historial, autor leído",1118,0.5384615384615384
+muestreado,1,Popularidad,"con historial, autor conocido, no leído",10172,0.22247345654738498
+muestreado,1,Popularidad,"con historial, autor leído",3446,0.2576900754497969
+muestreado,1,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,1,Popularidad,"sin historial, autor desconocido",1462,0.0
+muestreado,1,Popularidad,"sin historial, autor leído",1118,0.0
+muestreado,2,ALS,"con historial, autor conocido, no leído",10172,0.2631734172237515
+muestreado,2,ALS,"con historial, autor leído",3446,0.408009286128845
+muestreado,2,ALS,"sin historial, autor conocido, no leído",1669,0.002396644697423607
+muestreado,2,ALS,"sin historial, autor desconocido",1462,0.0
+muestreado,2,ALS,"sin historial, autor leído",1118,0.0
+muestreado,2,Two-Tower,"con historial, autor conocido, no leído",10172,0.23043649233189148
+muestreado,2,Two-Tower,"con historial, autor leído",3446,0.3914683691236216
+muestreado,2,Two-Tower,"sin historial, autor conocido, no leído",1669,0.11623726782504494
+muestreado,2,Two-Tower,"sin historial, autor desconocido",1462,0.043091655266757865
+muestreado,2,Two-Tower,"sin historial, autor leído",1118,0.43738819320214667
+muestreado,2,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.23879276445143532
+muestreado,2,Híbrido conmutado,"con historial, autor leído",3446,0.3862449216482879
+muestreado,2,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.11503894547633313
+muestreado,2,Híbrido conmutado,"sin historial, autor desconocido",1462,0.046511627906976744
+muestreado,2,Híbrido conmutado,"sin historial, autor leído",1118,0.4347048300536673
+muestreado,2,Content-based,"con historial, autor conocido, no leído",10172,0.08995281163979552
+muestreado,2,Content-based,"con historial, autor leído",3446,0.1445153801508996
+muestreado,2,Content-based,"sin historial, autor conocido, no leído",1669,0.06411024565608149
+muestreado,2,Content-based,"sin historial, autor desconocido",1462,0.0759233926128591
+muestreado,2,Content-based,"sin historial, autor leído",1118,0.07692307692307693
+muestreado,2,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.05996854109319701
+muestreado,2,Content-based con atributos,"con historial, autor leído",3446,0.6311665699361578
+muestreado,2,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.04313960455362492
+muestreado,2,Content-based con atributos,"sin historial, autor desconocido",1462,0.041723666210670314
+muestreado,2,Content-based con atributos,"sin historial, autor leído",1118,0.5322003577817531
+muestreado,2,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.2442980731419583
+muestreado,2,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.3711549622751016
+muestreado,2,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.03055721989215099
+muestreado,2,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.028727770177838577
+muestreado,2,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.4481216457960644
+muestreado,2,Regla,"con historial, autor conocido, no leído",10172,0.11570979158474243
+muestreado,2,Regla,"con historial, autor leído",3446,0.6291352292513058
+muestreado,2,Regla,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,2,Regla,"sin historial, autor desconocido",1462,0.0
+muestreado,2,Regla,"sin historial, autor leído",1118,0.537567084078712
+muestreado,2,Popularidad,"con historial, autor conocido, no leído",10172,0.22394809280377506
+muestreado,2,Popularidad,"con historial, autor leído",3446,0.2542077771329077
+muestreado,2,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,2,Popularidad,"sin historial, autor desconocido",1462,0.0
+muestreado,2,Popularidad,"sin historial, autor leído",1118,0.0
+muestreado,3,ALS,"con historial, autor conocido, no leído",10172,0.2634683444750295
+muestreado,3,ALS,"con historial, autor leído",3446,0.4048171793383633
+muestreado,3,ALS,"sin historial, autor conocido, no leído",1669,0.0029958058717795086
+muestreado,3,ALS,"sin historial, autor desconocido",1462,0.0027359781121751026
+muestreado,3,ALS,"sin historial, autor leído",1118,0.0
+muestreado,3,Two-Tower,"con historial, autor conocido, no leído",10172,0.23348407392843099
+muestreado,3,Two-Tower,"con historial, autor leído",3446,0.3862449216482879
+muestreado,3,Two-Tower,"sin historial, autor conocido, no leído",1669,0.1030557219892151
+muestreado,3,Two-Tower,"sin historial, autor desconocido",1462,0.04582763337893297
+muestreado,3,Two-Tower,"sin historial, autor leído",1118,0.4588550983899821
+muestreado,3,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.24066063704286275
+muestreado,3,Híbrido conmutado,"con historial, autor leído",3446,0.3801508995937319
+muestreado,3,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.1060515278609946
+muestreado,3,Híbrido conmutado,"sin historial, autor desconocido",1462,0.0533515731874145
+muestreado,3,Híbrido conmutado,"sin historial, autor leído",1118,0.45796064400715564
+muestreado,3,Content-based,"con historial, autor conocido, no leído",10172,0.09034604797483288
+muestreado,3,Content-based,"con historial, autor leído",3446,0.146836912362159
+muestreado,3,Content-based,"sin historial, autor conocido, no leído",1669,0.06530856800479329
+muestreado,3,Content-based,"sin historial, autor desconocido",1462,0.07181942544459645
+muestreado,3,Content-based,"sin historial, autor leído",1118,0.07602862254025045
+muestreado,3,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.059280377506881636
+muestreado,3,Content-based con atributos,"con historial, autor leído",3446,0.6323273360417876
+muestreado,3,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.03714799281006591
+muestreado,3,Content-based con atributos,"sin historial, autor desconocido",1462,0.04240766073871409
+muestreado,3,Content-based con atributos,"sin historial, autor leído",1118,0.5384615384615384
+muestreado,3,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.24066063704286275
+muestreado,3,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.3691236215902496
+muestreado,3,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.03115638106650689
+muestreado,3,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.0280437756497948
+muestreado,3,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.45706618962432916
+muestreado,3,Regla,"con historial, autor conocido, no leído",10172,0.1168895005898545
+muestreado,3,Regla,"con historial, autor leído",3446,0.6323273360417876
+muestreado,3,Regla,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,3,Regla,"sin historial, autor desconocido",1462,0.0
+muestreado,3,Regla,"sin historial, autor leído",1118,0.5384615384615384
+muestreado,3,Popularidad,"con historial, autor conocido, no leído",10172,0.2237514746362564
+muestreado,3,Popularidad,"con historial, autor leído",3446,0.2568195008705746
+muestreado,3,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,3,Popularidad,"sin historial, autor desconocido",1462,0.0
+muestreado,3,Popularidad,"sin historial, autor leído",1118,0.0
+muestreado,4,ALS,"con historial, autor conocido, no leído",10172,0.26553283523397564
+muestreado,4,ALS,"con historial, autor leído",3446,0.4024956471271039
+muestreado,4,ALS,"sin historial, autor conocido, no leído",1669,0.0029958058717795086
+muestreado,4,ALS,"sin historial, autor desconocido",1462,0.002051983584131327
+muestreado,4,ALS,"sin historial, autor leído",1118,0.0
+muestreado,4,Two-Tower,"con historial, autor conocido, no leído",10172,0.23250098309083758
+muestreado,4,Two-Tower,"con historial, autor leído",3446,0.3865351131746953
+muestreado,4,Two-Tower,"sin historial, autor conocido, no leído",1669,0.1048532055122828
+muestreado,4,Two-Tower,"sin historial, autor desconocido",1462,0.04993160054719562
+muestreado,4,Two-Tower,"sin historial, autor leído",1118,0.4552772808586762
+muestreado,4,Híbrido conmutado,"con historial, autor conocido, no leído",10172,0.23830121903263862
+muestreado,4,Híbrido conmutado,"con historial, autor leído",3446,0.3850841555426582
+muestreado,4,Híbrido conmutado,"sin historial, autor conocido, no leído",1669,0.10904733373277412
+muestreado,4,Híbrido conmutado,"sin historial, autor desconocido",1462,0.0560875512995896
+muestreado,4,Híbrido conmutado,"sin historial, autor leído",1118,0.45706618962432916
+muestreado,4,Content-based,"con historial, autor conocido, no leído",10172,0.08936295713723948
+muestreado,4,Content-based,"con historial, autor leído",3446,0.14625652930934416
+muestreado,4,Content-based,"sin historial, autor conocido, no leído",1669,0.0677052127022169
+muestreado,4,Content-based,"sin historial, autor desconocido",1462,0.07387140902872777
+muestreado,4,Content-based,"sin historial, autor leído",1118,0.08139534883720931
+muestreado,4,Content-based con atributos,"con historial, autor conocido, no leído",10172,0.059870232009437675
+muestreado,4,Content-based con atributos,"con historial, autor leído",3446,0.6271038885664538
+muestreado,4,Content-based con atributos,"sin historial, autor conocido, no leído",1669,0.03714799281006591
+muestreado,4,Content-based con atributos,"sin historial, autor desconocido",1462,0.04377564979480164
+muestreado,4,Content-based con atributos,"sin historial, autor leído",1118,0.537567084078712
+muestreado,4,Híbrido ALS + CB con atributos,"con historial, autor conocido, no leído",10172,0.24459300039323634
+muestreado,4,Híbrido ALS + CB con atributos,"con historial, autor leído",3446,0.3691236215902496
+muestreado,4,Híbrido ALS + CB con atributos,"sin historial, autor conocido, no leído",1669,0.03055721989215099
+muestreado,4,Híbrido ALS + CB con atributos,"sin historial, autor desconocido",1462,0.027359781121751026
+muestreado,4,Híbrido ALS + CB con atributos,"sin historial, autor leído",1118,0.4445438282647585
+muestreado,4,Regla,"con historial, autor conocido, no leído",10172,0.11629964608729847
+muestreado,4,Regla,"con historial, autor leído",3446,0.6271038885664538
+muestreado,4,Regla,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,4,Regla,"sin historial, autor desconocido",1462,0.0
+muestreado,4,Regla,"sin historial, autor leído",1118,0.5384615384615384
+muestreado,4,Popularidad,"con historial, autor conocido, no leído",10172,0.22070389303971688
+muestreado,4,Popularidad,"con historial, autor leído",3446,0.2536273940800929
+muestreado,4,Popularidad,"sin historial, autor conocido, no leído",1669,0.0
+muestreado,4,Popularidad,"sin historial, autor desconocido",1462,0.0
+muestreado,4,Popularidad,"sin historial, autor leído",1118,0.0

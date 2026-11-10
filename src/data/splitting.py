@@ -163,12 +163,21 @@ def construir_splits_comunes(verificar: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    # sin argumentos -> regenera train/test/train_tune/validation desde
-    # interacciones. `--comunes` -> genera solo los *_comun a partir de esos.
-    # `--comunes --verificar` -> no escribe nada, solo compara.
-    if "--comunes" in sys.argv:
-        construir_splits_comunes(verificar="--verificar" in sys.argv)
+    # argparse y no sys.argv a mano: --help o una opcion desconocida tienen que
+    # cortar ANTES de escribir, no caer en main() y regenerar los splits.
+    ap = argparse.ArgumentParser(
+        description="Sin opciones: regenera train/test/train_tune/validation "
+        "desde interacciones (sobreescribe).")
+    ap.add_argument("--comunes", action="store_true",
+                    help="genera solo los *_comun a partir de los cuatro splits")
+    ap.add_argument("--verificar", action="store_true",
+                    help="con --comunes: no escribe nada, solo compara")
+    args = ap.parse_args()
+    if args.verificar and not args.comunes:
+        ap.error("--verificar va con --comunes")
+    if args.comunes:
+        construir_splits_comunes(verificar=args.verificar)
     else:
         main()
