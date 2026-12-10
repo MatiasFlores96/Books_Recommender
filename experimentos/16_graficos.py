@@ -193,9 +193,9 @@ def dispersion(df, w=760, h=380):
              f'transform="rotate(-90 16 {(y0+y1)/2:.0f})" text-anchor="middle">'
              'hit@10 en libros sin historial  →</text>')
 
-    etiquetas = []
     # los destacados se dibujan al final: si no, un punto gris casi en el mismo
     # lugar los tapa (EASE caia encima de ALS)
+    puntos = {}  # modelo -> (cx, cy, radio, destacado)
     destacado = df.modelo.map(lambda m: serie(m) is not None)
     for _, r in df.assign(_dest=destacado).sort_values("_dest", kind="stable").iterrows():
         dest = serie(r.modelo)
@@ -204,33 +204,80 @@ def dispersion(df, w=760, h=380):
         cx, cy = sx(r.warm), sy(r.cold)
         o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad}" fill="{c}" '
                  f'stroke="var(--surface)" stroke-width="2"/>')
-        anchor, dx = ("end", -12) if r.get("izq", False) else ("start", 12)
-        etiquetas.append({"x": cx + dx, "y": cy + 4, "cx": cx, "cy": cy, "anchor": anchor,
-                          "clase": "punto-alta" if dest else "punto", "texto": r.modelo,
-                          "prioridad": 1 if dest else 0})
-    # Etiquetas sin pisarse: los modelos colaborativos tienen hit frio ~0 y caen
-    # casi en el mismo lugar. Los destacados conservan su posicion; una etiqueta
-    # que choca con otra ya ubicada se sube de a 15 px y se une a su punto con una
-    # linea fina, asi se sigue leyendo a que punto pertenece.
-    # los puntos tambien son obstaculos: una etiqueta no puede taparle el
-    # marcador a otro modelo (con 16 modelos, los colaborativos caen juntos)
-    ubicadas = [(e["cx"] - 9, e["cx"] + 9, e["cy"] + 4) for e in etiquetas]
-    for et in sorted(etiquetas, key=lambda e: (-e["prioridad"], e["cx"])):
-        ancho = 7.0 * len(et["texto"])
-        a, b = (et["x"] - ancho, et["x"]) if et["anchor"] == "end" else (et["x"], et["x"] + ancho)
-        y = et["y"]
-        propio = (et["cx"] - 9, et["cx"] + 9, et["cy"] + 4)
-        while any(a < b2 and a2 < b and abs(y - y2) < 14
-                  for a2, b2, y2 in ubicadas if (a2, b2, y2) != propio):
-            y -= 15
-        ubicadas.append((a, b, y))
-        if abs(y - et["y"]) > 1:
-            o.append(f'<line x1="{et["cx"]:.1f}" y1="{et["cy"]:.1f}" x2="{et["x"]:.1f}" '
-                     f'y2="{y - 4:.1f}" stroke="var(--gris)" stroke-width="1" fill="none"/>')
-        o.append(f'<text x="{et["x"]:.1f}" y="{y:.1f}" text-anchor="{et["anchor"]}" '
-                 f'class="{et["clase"]}">{et["texto"]}</text>')
+        puntos[r.modelo] = (cx, cy, rad, dest is not None)
+    o += etiquetas_dispersion(puntos, y1, w)
     o.append("</svg>")
     return "\n".join(o)
+
+
+# Lugar de cada etiqueta de la Figura 4.1 (2026-12-09): (lado, fila). En la fila
+# 0 la etiqueta va a la altura del punto; desde la 1, arriba del eje, en esa fila,
+# unida al punto con una linea vertical. El acomodo automatico anterior encimaba
+# las etiquetas de los modelos colaborativos, que caen juntos sobre el eje, y
+# dejaba la de EASE al lado del punto de ALS. En cada grupo las filas suben con
+# la x, asi ninguna etiqueta cruza la linea de otro punto; si cambian los datos y
+# algo se pisa, `etiquetas_dispersion` corta con un error en lugar de dibujarlo.
+LUGAR_ETIQUETA = {
+    "Aleatorio": ("der", 0), "NMF": ("izq", 0), "PMF": ("der", 0),
+    "Two-Tower reg.": ("der", 0), "Content-based": ("izq", 0),
+    "Two-Tower": ("izq", 0), "Híbrido conmutado": ("der", 0), "ALS": ("der", 0),
+    "SVD": ("izq", 1), "BaselineOnly": ("izq", 2), "Neural CF reg.": ("izq", 3),
+    "BPR-MF": ("izq", 1), "Neural CF": ("izq", 2), "Popularidad": ("der", 3),
+    "Item-kNN": ("izq", 4),
+}
+# Puntos que caen uno sobre otro (a menos de 4 px, unos 0,002 de hit@10): comparten la
+# etiqueta del punto indicado, que los nombra a los dos ("ALS y EASE")
+COMPARTEN = {"User-kNN": "Item-kNN", "EASE": "ALS"}
+
+
+def etiquetas_dispersion(puntos, y_eje, ancho_svg):
+    faltan = set(puntos) - set(LUGAR_ETIQUETA) - set(COMPARTEN)
+    assert not faltan, f"modelos sin lugar para la etiqueta: {sorted(faltan)}"
+    cajas, guias, o = [], [], []
+    for m, (lado, fila) in LUGAR_ETIQUETA.items():
+        grupo = [m] + [k for k, v in COMPARTEN.items() if v == m]
+        for k in grupo[1:]:
+            assert abs(puntos[k][0] - puntos[m][0]) < 4 and abs(puntos[k][1] - puntos[m][1]) < 4, \
+                f"{k} ya no cae sobre {m}: necesita su propia etiqueta"
+        xs = [puntos[k][0] for k in grupo]
+        cx, cy = sum(xs) / len(xs), puntos[m][1]
+        rad = max(puntos[k][2] for k in grupo)
+        partes = [(k, "punto-alta" if puntos[k][3] else "punto") for k in grupo]
+        largo = sum(len(k) * (7.6 if c == "punto-alta" else 7.0) for k, c in partes) + 3 * 7.0 * (len(partes) - 1)
+        if fila == 0:
+            y = cy + 4
+            x = (max(xs) + rad + 5) if lado == "der" else (min(xs) - rad - 5)
+        else:
+            y = y_eje - 9 - 15 * fila
+            x = cx + 4 if lado == "der" else cx - 4
+            guias.append((m, cx, y - 4, cy - rad - 1))
+            o.append(f'<line x1="{cx:.1f}" y1="{cy - rad - 1:.1f}" x2="{cx:.1f}" y2="{y - 4:.1f}" '
+                     'stroke="var(--gris)" stroke-width="1" fill="none"/>')
+        a, b = (x, x + largo) if lado == "der" else (x - largo, x)
+        cajas.append((m, a, b, y - 10, y + 3))
+        clases = {c for _, c in partes}
+        if len(clases) == 1:
+            cuerpo = " y ".join(k for k, _ in partes)
+            clase = clases.pop()
+        else:  # "ALS y EASE": el destacado en negrita y el resto en gris
+            cuerpo = " y ".join(f'<tspan class="{c}">{k}</tspan>' if c == "punto-alta" else k for k, c in partes)
+            clase = "punto"
+        # halo del color del fondo: la grilla y el eje no cortan el texto
+        o.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{"start" if lado == "der" else "end"}" '
+                 f'class="{clase}" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round" '
+                 f'paint-order="stroke">{cuerpo}</text>')
+    # nada se pisa: etiquetas entre si, etiquetas con puntos y guias con etiquetas
+    for i, (m, a, b, s, n) in enumerate(cajas):
+        assert 0 <= a and b <= ancho_svg, f"la etiqueta de {m} se sale del grafico"
+        for m2, a2, b2, s2, n2 in cajas[i + 1:]:
+            assert not (a < b2 and a2 < b and s < n2 and s2 < n), f"se pisan las etiquetas de {m} y {m2}"
+        for k, (px, py, rad, _) in puntos.items():
+            assert not (a < px + rad and px - rad < b and s < py + rad and py - rad < n), \
+                f"la etiqueta de {m} tapa el punto de {k}"
+        for m2, gx, g_sup, g_inf in guias:
+            assert m2 == m or not (a < gx < b and s < g_inf and g_sup < n), \
+                f"la linea de {m2} cruza la etiqueta de {m}"
+    return o
 
 
 def datos(dist, w=760, h=330):
@@ -351,9 +398,7 @@ def main():
         "modelo": a.modelo.str.replace(" (rank)", "", regex=False).str.replace(" (reg)", " reg.", regex=False),
         "cold": a["hitrate@10_cold"], "warm": a["hitrate@10_warm"]})
     d["modelo"] = d.modelo.replace({"CF clasico": "ALS", "ROUTER": "Híbrido conmutado"})
-    # el Two-Tower queda apenas a la izquierda del hibrido (v10): su etiqueta va a
-    # la izquierda y la del hibrido a la derecha, para que las guias no se crucen
-    d["izq"] = d.modelo.isin(["ALS", "Item-kNN", "Neural CF", "Two-Tower"])
+    # el lugar de cada etiqueta esta en LUGAR_ETIQUETA (2026-12-09)
     salida["dispersion"] = dispersion(d)
     print("1. dispersión frío/cálido — %d modelos" % len(d))
 

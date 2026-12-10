@@ -112,7 +112,8 @@ def tabla_4_5(textos):
     textos["4.4 perfil"] = perfil.round(3).to_string()
     return md("Tabla 4.5. Acierto (*hit*@10) de ALS, el Two-Tower y el híbrido conmutado según la cantidad de "
               "interacciones del libro en el entrenamiento, en test (negativos muestreados, promedio de tres semillas), "
-              "junto con la proporción de las interacciones de test y el año de edición mediano de cada segmento. "
+              "junto con la proporción de las interacciones de test y la mediana del año de edición en las "
+              "interacciones de cada segmento. "
               "En negrita, el mejor valor de cada fila. Elaboración propia.",
               ["Interacciones del libro en entrenamiento", "Proporción de las interacciones de test",
                "Año de edición (mediana)", "ALS", "Two-Tower", "Híbrido conmutado"], filas)
@@ -250,11 +251,20 @@ def tabla_4_11(textos):
             f" | hib vs fusion ndcg {semillas_sig(r.p_ndcg_ro_vs_fu)} (max p {r.p_ndcg_ro_vs_fu.max():.1e}) | "
             f"hib vs conmutacion pura ndcg {semillas_sig(r.p_ndcg_ro_vs_sw)} (max p {r.p_ndcg_ro_vs_sw.max():.1e})")
     textos["4.7 bootstrap (semilla 42)"] = ic.round(4).to_string(index=False)
-    return md("Tabla 4.11. ALS, el Two-Tower y sus dos combinaciones en test (negativos muestreados, promedio de cinco "
-              "semillas). La fusión de percentiles promedia los percentiles de ambos modelos en todos los libros, "
-              "mientras que el híbrido conmutado asigna cada libro a uno de ellos según su historial. Ambas "
-              "combinaciones se construyen con los mismos modelos de las dos primeras filas. En negrita, el mejor "
-              "valor de cada columna. Elaboración propia.",
+    if "ndcg_sw" in r.columns:
+        epigrafe = ("Tabla 4.11. ALS, el Two-Tower y sus combinaciones en test (negativos muestreados, promedio de "
+                    "cinco semillas). La fusión de percentiles promedia los percentiles de ambos modelos en todos los "
+                    "libros, la conmutación pura asigna los libros sin historial al Two-Tower y el resto a ALS, y el "
+                    "híbrido conmutado combina ambas estrategias. Las tres combinaciones se construyen con los mismos "
+                    "modelos de las dos primeras filas. En negrita, el mejor valor de cada columna. "
+                    "Elaboración propia.")
+    else:  # resultados anteriores al 2026-11-08, sin la conmutación pura
+        epigrafe = ("Tabla 4.11. ALS, el Two-Tower y sus dos combinaciones en test (negativos muestreados, promedio "
+                    "de cinco semillas). La fusión de percentiles promedia los percentiles de ambos modelos en todos "
+                    "los libros, mientras que el híbrido conmutado asigna cada libro a uno de ellos según su "
+                    "historial. Ambas combinaciones se construyen con los mismos modelos de las dos primeras filas. "
+                    "En negrita, el mejor valor de cada columna. Elaboración propia.")
+    return md(epigrafe,
               ["Modelo", "NDCG@10", "Recall@10", "*Hit*@10 frío", "*Hit*@10 cálido"], filas)
 
 
@@ -364,7 +374,7 @@ def tabla_4_15(textos):
         f"tt vs als {semillas_sig(r.p_tt_vs_cf)} | hib vs als {semillas_sig(r.p_ro_vs_cf)} | "
         f"hib vs tt {semillas_sig(r.p_ro_vs_tt)} | tt-als {vals['ndcg'][1] - vals['ndcg'][0]:.4f} | "
         f"hib-als {vals['ndcg'][2] - vals['ndcg'][0]:.4f} | hib-tt {vals['ndcg'][2] - vals['ndcg'][1]:.4f}")
-    return md("Tabla 4.15. ALS, el Two-Tower y el híbrido conmutado en la ventana temporal independiente, con "
+    return md("Tabla 4.15. ALS, el Two-Tower y el híbrido conmutado en la ventana temporal adicional, con "
               "entrenamiento hasta 2023 y evaluación sobre 2024 (negativos muestreados, promedio de tres semillas). "
               "En negrita, el mejor valor de cada columna. Elaboración propia.",
               ["Modelo", "NDCG@10", "Recall@10", "*Hit*@10 frío", "*Hit*@10 cálido"], filas)
@@ -382,7 +392,9 @@ def tabla_4_16(textos):
     textos["4.11 costo"] = d[["fit_s", "inferencia_ms", "parametros", "parametros_externos"]].round(2).to_string()
     return md("Tabla 4.16. Costo computacional de cada modelo: tiempo de entrenamiento sobre el conjunto de "
               "entrenamiento completo, tiempo de inferencia por lector sobre el catálogo completo y cantidad de "
-              "parámetros. Parámetros externos: *embeddings* precalculados de los resúmenes y codificación del "
+              "parámetros. En la popularidad, los métodos de vecindad y el *content-based*, que no tienen parámetros "
+              "entrenables, se cuentan los valores que almacenan para puntuar. Parámetros externos: *embeddings* "
+              "precalculados de los resúmenes y codificación del "
               "género, que el modelo no aprende. Elaboración propia.",
               ["Familia", "Modelo", "Entrenamiento (s)", "Inferencia por lector (ms)", "Parámetros aprendidos",
                "Parámetros externos"], filas)

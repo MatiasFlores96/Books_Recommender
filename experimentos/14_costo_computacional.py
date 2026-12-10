@@ -67,9 +67,13 @@ def contar_parametros(modelo) -> int:
     parecer que content-based y el Two-Tower "aprendieron" 37M de parametros que
     en realidad vienen de un modelo de lenguaje de terceros."""
     total = 0
-    # arrays propios (embeddings aprendidos, matrices de similitud; `P` es la
-    # matriz densa item-item de EASE, la mas pesada de todas)
-    for attr in ("user_embeddings", "item_embeddings", "user_content_profile", "similitud", "P"):
+    # arrays propios (perfiles de contenido, matrices de similitud; `P` es la
+    # matriz densa item-item de EASE, la mas pesada de todas). Los
+    # `user_embeddings` e `item_embeddings` del Two-Tower NO se cuentan: son la
+    # salida de las torres, precalculada al final del fit para puntuar rapido,
+    # y no parametros. Sumarlos llevaba el Two-Tower de 5,2 M a 12,8 M
+    # (corregido el 2026-12-09; sus pesos ya se cuentan abajo, con keras).
+    for attr in ("user_content_profile", "similitud", "P"):
         v = getattr(modelo, attr, None)
         if isinstance(v, np.ndarray):
             total += int(v.size)
@@ -102,10 +106,16 @@ def contar_parametros(modelo) -> int:
                 total += int(np.asarray(v).size)
     # surprise: `svd` en CF, `algo` en los modelos de surprise_models.py
     # (PMF, NMF, BaselineOnly, SVD++). yj es el termino implicito de SVD++.
+    # Los sesgos bu y bi solo cuentan si el modelo los usa: PMF (SVD con
+    # biased=False) y NMF los guardan igual, en cero (corregido el 2026-12-09;
+    # BaselineOnly no tiene `biased` y siempre los usa)
     for svd in (getattr(modelo, "svd", None), getattr(modelo, "algo", None)):
         if svd is None:
             continue
+        sesgos = getattr(svd, "biased", True)
         for f in ("pu", "qi", "bu", "bi", "yj"):
+            if f in ("bu", "bi") and not sesgos:
+                continue
             v = getattr(svd, f, None)
             if v is not None and np.ndim(v) > 0:
                 total += int(np.asarray(v).size)

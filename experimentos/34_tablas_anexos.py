@@ -102,7 +102,7 @@ def tabla_a1(textos):
     from src.models.cf_classic import CFClassicRecommender
     from src.models.neural_cf import NeuralCFRecommender, _build_ncf
     from src.models.router import RouterRecommender
-    from src.models.two_tower import TwoTowerRecommender
+    from src.models.two_tower import ContentItemTower, TwoTowerRecommender
 
     c = CONFIG_FINAL
     cf = {**defaults(CFClassicRecommender.__init__), **c["cf_classic"]}
@@ -132,6 +132,15 @@ def tabla_a1(textos):
     assert tt["l2"] in POT and ttr["l2"] == 0 and ncf_r["l2"] == 0
     capas_ncf = ", ".join(str(u) for u in arq["mlp_layers"][:-1]) + f" y {arq['mlp_layers'][-1]}"
     mitad = tt["emb_dim"] // 2  # identificador y salida de la red de contenido (ContentItemTower)
+    # activaciones y dropout de las capas ocultas, que la tabla da por escrito: se verifican contra los modelos
+    ncf_ocultas = [(c.units, c.activation.__name__) for c in _build_ncf(2, 2).layers
+                   if type(c).__name__ == "Dense" and c.name != "salida"]
+    assert ncf_ocultas == [(u, "relu") for u in arq["mlp_layers"]], ncf_ocultas
+    red_tt = [(type(c).__name__, getattr(c, "units", getattr(c, "rate", None)),
+               getattr(getattr(c, "activation", None), "__name__", None))
+              for c in ContentItemTower(2, 8, emb_dim=tt["emb_dim"]).content_net.layers]
+    assert red_tt == [("Dense", 128, "gelu"), ("Dropout", 0.1, None), ("Dense", 64, "gelu"),
+                      ("Dense", mitad, "linear")], red_tt
     filas = [
         ["Aleatorio", "Sin hiperparámetros"],
         ["Popularidad", f"Peso del prior m = {entero(c['popularity']['m'])}"],
@@ -157,10 +166,10 @@ def tabla_a1(textos):
                    f"regularización {num(c['bpr_mf']['regularization'])}; {c['bpr_mf']['iterations']} iteraciones"],
         ["EASE", f"λ = {entero(c['ease']['lambda_'])}; matriz binaria de interacciones"],
         ["Neural CF (regresión)", f"*Embeddings* de {arq['emb_dim_mf']} dimensiones para la factorización y de "
-                                  f"{arq['emb_dim_mlp']} para la red, con capas ocultas de {capas_ncf} unidades; error "
-                                  f"cuadrático medio; Adam con tasa de aprendizaje 0,001; lotes de "
-                                  f"{entero(ncf_g['batch_size'])}; {ncf_g['epochs']} épocas; regularización L2 "
-                                  f"{num(ncf_g['l2'])}"],
+                                  f"{arq['emb_dim_mlp']} para la red, con capas ocultas de {capas_ncf} unidades con "
+                                  f"activación ReLU; error cuadrático medio; Adam con tasa de aprendizaje 0,001; "
+                                  f"lotes de {entero(ncf_g['batch_size'])}; {ncf_g['epochs']} épocas; "
+                                  f"regularización L2 {num(ncf_g['l2'])}"],
         ["Neural CF (*ranking*)", f"Misma arquitectura; entropía cruzada binaria con {ncf_r['n_negativos']} negativos "
                                   f"por positivo; {ncf_r['epochs']} épocas; sin regularización"],
         ["*Content-based*", f"Resumen codificado con paraphrase-multilingual-mpnet-base-v2, junto con la codificación "
@@ -171,7 +180,9 @@ def tabla_a1(textos):
         ["Two-Tower (regresión)", f"Misma arquitectura que el Two-Tower (*ranking*); error cuadrático medio, sin "
                                   f"negativos; {ttr['epochs']} épocas; sin regularización"],
         ["Two-Tower (*ranking*)", f"Espacio común de {tt['emb_dim']} dimensiones; resumen y género procesados por una "
-                                  f"red densa de 128, 64 y {mitad} unidades; autor y editorial de {tt['emb_dim'] // 4} "
+                                  f"red densa de 128, 64 y {mitad} unidades, con activación GELU en las dos primeras "
+                                  f"y un *dropout* de 0,1 después de la primera; autor y editorial de "
+                                  f"{tt['emb_dim'] // 4} "
                                   f"dimensiones; identificador de {mitad} dimensiones; *dropout* de *cold-start* "
                                   f"{num(tt['cs_drop'])}; pérdida BPR con {tt['n_negativos']} negativos por positivo{pondera}; "
                                   f"Adam con tasa de aprendizaje {num(tt['learning_rate'])}; lotes de "
@@ -191,6 +202,7 @@ PARAM = {
     "lr_all": "Tasa de aprendizaje", "svd_lr": "Tasa de aprendizaje", "learning_rate": "Tasa de aprendizaje",
     "iterations": "Iteraciones", "biased": "Sesgos", "lambda_": "λ", "valores": "Valores de la matriz",
     "l2": "Regularización L2", "content_source": "Fuente de contenido", "ranking": "Criterio de orden",
+    "peso_autor": "Peso del autor", "peso_editorial": "Peso de la editorial", "peso_genero": "Peso del género",
 }
 VALOR = {("content_source", "ambos"): "Resumen y críticas",
          ("content_source", "criticas_con_fallback"): "Críticas con respaldo en el resumen",
@@ -234,8 +246,44 @@ def ronda_revision(archivo, metrica):
     return base, filas
 
 
+def rondas_atributos(textos):
+    """Pesos del autor, la editorial y el genero del content-based (experimento 38, 2026-12-09): barrido por
+    coordenadas con la semilla 42, una ronda por pasada con los pesos que cambian en ella. Como los pesos se
+    agregan de a uno, cada fila incluye los cambios de las anteriores. La ultima pasada no cambia ningun peso y
+    queda fuera."""
+    d = pd.read_csv(RES / "tuning_content_based_atributos.csv")
+    pesos = ["peso_autor", "peso_editorial", "peso_genero"]
+    s42 = d[d.barrido == "semilla 42"].reset_index(drop=True)
+    tres = d[d.barrido == "media de tres semillas"].reset_index(drop=True)
+    # la configuracion final se eligio con la media de tres semillas (experimento 36): la semilla 42 sola
+    # elige los mismos pesos en cada paso
+    assert s42[["pasada", "atributo"] + pesos].equals(tres[["pasada", "atributo"] + pesos])
+    previa = inicio = s42.iloc[0]
+    assert previa.atributo == "punto de partida" and (previa[pesos] == 0).all()
+    rondas = []
+    for _, g in s42[s42.pasada > 0].groupby("pasada"):
+        partida, filas = previa, []
+        for _, r in g.iterrows():
+            cambia = [p for p in pesos if r[p] != previa[p]]
+            assert cambia in ([], [f"peso_{r.atributo}"]), (r.pasada, r.atributo, cambia)
+            if cambia:
+                filas.append((cambia[0], r[cambia[0]], r["ndcg@10_seed42"]))
+            previa = r
+        if filas:
+            txt = ("Resumen; similitud al perfil" if (partida[pesos] == 0).all() else
+                   f"Autor {num(partida.peso_autor)}; editorial {num(partida.peso_editorial)}; "
+                   f"género {num(partida.peso_genero)}")
+            rondas.append((txt, (partida["ndcg@10_seed42"], filas)))
+    assert {p: previa[f"peso_{p}"] for p in ("autor", "editorial", "genero")} == \
+        CONFIG_FINAL["content_based"]["pesos_atributos"]
+    textos["A.2 content-based sin y con los atributos, por semilla"] = "; ".join(
+        f"{s}: {inicio[f'ndcg@10_seed{s}']:.4f} -> {previa[f'ndcg@10_seed{s}']:.4f} "
+        f"(x{previa[f'ndcg@10_seed{s}'] / inicio[f'ndcg@10_seed{s}']:.2f})" for s in (42, 1, 2))
+    return rondas
+
+
 def filas_modelo(rondas, final, rmse=False):
-    """rondas: [(partida, (base, filas))]. En negrita, los valores que forman parte de la config final."""
+    """rondas: [(partida, (base, filas))]. En negrita, los cambios que se incorporan a la config final."""
     out = []
     for i, (partida, (base, filas)) in enumerate(rondas):
         etq = "Punto de partida" + (f" (ronda {i + 1})" if len(rondas) > 1 else "")
@@ -254,6 +302,11 @@ def tabla_a2(textos):
     cf = {**defaults(CFClassicRecommender.__init__), **c["cf_classic"]}
     als_ini = "10 factores; regularización 0,05; α = 1"
     cb_ini = "Resumen; orden por puntuación predicha"
+    cb_final = {**c["content_based"], **{f"peso_{k}": v for k, v in c["content_based"]["pesos_atributos"].items()}}
+    cb_rondas = [(cb_ini, ronda_03("tuning_content_based.csv", "ndcg@10")),
+                 (cb_ini, ronda_revision("revision_modelos_cb.csv", "ndcg@10")), *rondas_atributos(textos)]
+    # la ronda 3 parte del ranking por similitud al perfil que elige la ronda 2
+    assert f4(cb_rondas[2][1][0]) == f4(dict(((p, v), x) for p, v, x in cb_rondas[1][1][1])[("ranking", "perfil")])
     modelos = [
         ("Popularidad", c["popularity"], [("m = 20", ronda_03("tuning_popularity.csv", "ndcg@10"))]),
         ("Item-kNN", c["item_knn"], [("k = 2.000; *shrink* = 1.000", ronda_03("tuning_item_knn.csv", "ndcg@10"))]),
@@ -271,8 +324,7 @@ def tabla_a2(textos):
         ("EASE", c["ease"], [("λ = 500; matriz binaria", ronda_03("tuning_ease.csv", "ndcg@10"))]),
         ("Neural CF (*ranking*)", c["neural_cf_ranking"],
          [("5 épocas; sin regularización", ronda_03("tuning_neural_cf_ranking.csv", "ndcg@10"))]),
-        ("*Content-based*", c["content_based"], [(cb_ini, ronda_03("tuning_content_based.csv", "ndcg@10")),
-                                                 (cb_ini, ronda_revision("revision_modelos_cb.csv", "ndcg@10"))]),
+        ("*Content-based*", cb_final, cb_rondas),
     ]
     filas = agrupar([(n, filas_modelo(r, final)) for n, final, r in modelos])
     # confirmacion del content-based con tres semillas (la base de la semilla 42 es la del barrido)
@@ -282,8 +334,8 @@ def tabla_a2(textos):
     var = cb[(cb.fase == "confirmacion") & (cb.config == "ranking=perfil")].set_index("seed")["ndcg@10"]
     textos["A.2 content-based perfil menos base, por semilla"] = (var - base).round(4).to_string()
     return md("Tabla A.2. Ajuste de los modelos de referencia que se seleccionan por NDCG@10 (validación, semilla 42). "
-              "Δ: variación de NDCG@10 respecto del punto de partida de la ronda. En negrita, los valores que forman "
-              "parte de la configuración final. Elaboración propia.",
+              "Δ: variación de NDCG@10 respecto del punto de partida de la ronda. En negrita, los cambios que se "
+              "incorporan a la configuración final. Elaboración propia.",
               ["Modelo", "Hiperparámetro", "Valor", "NDCG@10", "Δ NDCG@10"], filas)
 
 
@@ -315,7 +367,7 @@ def tabla_a3(textos):
     textos["A.3 RMSE en validacion (tres semillas)"] = v[["rmse", "rmse_sd"]].round(4).to_string()
     return md("Tabla A.3. Ajuste de los modelos de referencia que se seleccionan por RMSE (validación, semilla 42). "
               "Δ: variación del RMSE respecto del punto de partida de la ronda, en la que un valor negativo indica "
-              "una mejora. En negrita, los valores que forman parte de la configuración final. Elaboración propia.",
+              "una mejora. En negrita, los cambios que se incorporan a la configuración final. Elaboración propia.",
               ["Modelo", "Hiperparámetro", "Valor", "RMSE", "Δ RMSE"], filas)
 
 
